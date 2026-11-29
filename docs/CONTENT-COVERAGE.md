@@ -86,4 +86,4 @@ The website translates relevant information into simple product language. Full e
 5. **Testing:** report checks are attributed to the report, not presented as tests executed while building this website.
 6. **Future work:** telehealth, wearables, hospital interoperability, validated external reminders, and approved clinical AI stay in the roadmap.
 7. **Colors/assets:** navy #102D51, blue #246BFD, teal #20BFA9, white; actual logo/screenshots and the user's supplied doctor/AI characters.
-8. **Contact:** use only myhealthcare.bh@gmail.com. LinkedIn and custom domain remain honest placeholders. No fake phone number or social profile.
+8. **Contact:** use only info@myhealthbh.online. LinkedIn and custom domain remain honest placeholders. No fake phone number or social profile.

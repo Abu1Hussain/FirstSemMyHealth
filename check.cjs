@@ -13,6 +13,6 @@ const standalone=fs.readFileSync(path.join(__dirname,'START-HERE.html'),'utf8');
 const patientHome=fs.readFileSync(path.join(dir,'index.html'),'utf8');
 assert(patientHome.includes('id="patient-preview"') && patientHome.includes('src="patient-preview.js"'), 'Home mounts the patient preview');
 assert.equal((patientHome.match(/data-preview-image=/g) || []).length, 3, 'Home includes three patient screenshots');
-const all=pages.map(p=>fs.readFileSync(path.join(dir,p+'.html'),'utf8')).join('\n');for(const phrase of ['Sayed Hussain Ali Shubbar Hasan','myhealthcare.bh@gmail.com','logistic','pharmacy','pending','family','Arabic','0.754','69 application tables'])assert(all.includes(phrase),`Coverage: ${phrase}`);
+const all=pages.map(p=>fs.readFileSync(path.join(dir,p+'.html'),'utf8')).join('\n');for(const phrase of ['Sayed Hussain Ali Shubbar Hasan','info@myhealthbh.online','logistic','pharmacy','pending','family','Arabic','0.754','69 application tables'])assert(all.includes(phrase),`Coverage: ${phrase}`);
 console.log(`PASS: ${pages.length} pages; ${localLinks} local links/assets; ${images} image alternatives; JS syntax; standalone asset isolation; critical source coverage.`);
 

@@ -22,7 +22,11 @@ The standalone file contains the styles, scripts, images, pages, and source-text
 | contact.html | Confirmed email, draft-email form, LinkedIn placeholder |
 | project-details.html | Report coverage, scope, technology, research, evidence, timeline, roadmap, source text |
 
-## Add the walkthrough video later
+## Walkthrough video
+
+Home and Demo show the MyHealth demo from YouTube in **Meet myhealth**. It is embedded from `youtube-nocookie.com` and plays only when the visitor presses Play. A **Watch on YouTube** link below the player opens the same video if embedded playback is blocked. Change the video with `youtubeVideoId` in `src/config.cjs`; an MP4 set in `walkthroughVideo` takes priority.
+
+### Use your own MP4 instead
 
 To try a video immediately, open Home or Demo, expand **Preview your own video**, and choose a video from your device. This only plays the file locally; it does not upload, save, or publish it. Reloading or leaving the page clears the preview.
 
@@ -72,7 +76,7 @@ Without gateway configuration for this website, the screenshot preview and **Try
 
 ## Contact and publishing
 
-The confirmed public email is **myhealthcare.bh@gmail.com**. The contact form opens an email draft; it is not a server-submitted form. No message is sent automatically. LinkedIn is an icon with “coming soon” text, because no account was supplied. No domain or phone number was invented.
+The public contact email is **info@myhealthbh.online**, set once as `email` in `src/config.cjs` and reused by the Contact page, footer, contact form draft, and copy button. The contact form opens an email draft; it is not a server-submitted form. No message is sent automatically. LinkedIn is an icon with “coming soon” text, because no account was supplied. No domain or phone number was invented.
 
 Deploy only `dist/` to a static host. No backend or secret key is required for this marketing website. The live Flutter demo remains a separate application linked from the website. This ZIP is the complete marketing website, not a copy of the Flutter application repository.
 
