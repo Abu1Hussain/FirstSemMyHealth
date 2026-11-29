@@ -17,11 +17,14 @@ const patientAiConfig = JSON.stringify({ gateway: 'https://myhealth-ai-gateway.o
 const patientJs = `(() => {\n'use strict';\nconst patientAiConfig = ${patientAiConfig};\n${['patient-ai.js', 'patient-preview.js'].map(patientSource).join('\n')}\nwindow.MyHealthPatient = { init: initPatientPreview };\n})();`;
 fs.writeFileSync(path.join(dist, 'patient-preview.css'), patientCss);
 fs.writeFileSync(path.join(dist, 'patient-preview.js'), `${patientJs}\nwindow.MyHealthPatient.init();\n`);
+// Content-hash query strings so a CDN never pairs new HTML with stale CSS/JS.
+const version=text=>require('node:crypto').createHash('sha256').update(text).digest('hex').slice(0,10);
+const v={css:version(css),js:version(js),pcss:version(patientCss),pjs:version(patientJs)};
 const fragments={};
 for(const [file,p] of Object.entries(pages)){
  const body=`${header(p.key)}<main id="main">${p.render()}</main>${footer()}`;fragments[file]=body;
- const patientAssets = file === 'index' ? '<link rel="stylesheet" href="patient-preview.css"><script src="patient-preview.js" defer></script>' : '';
- const html=`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)} | myhealth</title><meta name="description" content="Explore myhealth: records, appointments, report explanations and clinic work in one University of Bahrain prototype."><meta name="theme-color" content="#102d51"><meta property="og:title" content="${esc(p.title)} | myhealth"><meta property="og:description" content="One place for your health. One clearer way to care."><meta property="og:type" content="website"><link rel="icon" href="assets/logo.png"><link rel="stylesheet" href="style.css"><script src="app.js" defer></script>${patientAssets}</head><body data-page="${p.key}">${body}</body></html>\n`;
+ const patientAssets = file === 'index' ? `<link rel="stylesheet" href="patient-preview.css?v=${v.pcss}"><script src="patient-preview.js?v=${v.pjs}" defer></script>` : '';
+ const html=`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(p.title)} | myhealth</title><meta name="description" content="Explore myhealth: records, appointments, report explanations and clinic work in one University of Bahrain prototype."><meta name="theme-color" content="#102d51"><meta property="og:title" content="${esc(p.title)} | myhealth"><meta property="og:description" content="One place for your health. One clearer way to care."><meta property="og:type" content="website"><link rel="icon" href="assets/logo.png"><link rel="stylesheet" href="style.css?v=${v.css}"><script src="app.js?v=${v.js}" defer></script>${patientAssets}</head><body data-page="${p.key}">${body}</body></html>\n`;
  fs.writeFileSync(path.join(dist,`${file}.html`),html);
 }
 const assets={};for(const name of fs.readdirSync(path.join(dist,'assets'))){if(/\.(png|jpg|webp|svg)$/.test(name)){const ext=path.extname(name).slice(1);assets[`assets/${name}`]=`data:image/${ext==='svg'?'svg+xml':ext};base64,${fs.readFileSync(path.join(dist,'assets',name)).toString('base64')}`;}}
