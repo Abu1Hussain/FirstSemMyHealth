@@ -23,7 +23,8 @@ const patientJs = bundle(gatewaySettings.token);
 // START-HERE.html runs from file://, where the chat is off: leave the token out of it.
 const patientJsStandalone = bundle('');
 // Content-Security-Policy for every page: same-origin code, the YouTube player, and the gateway.
-const csp=["default-src 'self'","script-src 'self'","style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:",`connect-src 'self'${gatewaySettings.origin ? ' ' + gatewaySettings.origin : ''}`,"worker-src 'self' blob:","frame-src https://www.youtube-nocookie.com","media-src 'self' blob:","object-src 'none'","base-uri 'self'","form-action 'self'"].join('; ');
+// Cloudflare (which proxies myhealthbh.online) injects its Web Analytics beacon; allow only that script and its endpoint.
+const csp=["default-src 'self'","script-src 'self' https://static.cloudflareinsights.com","style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:",`connect-src 'self' https://cloudflareinsights.com${gatewaySettings.origin ? ' ' + gatewaySettings.origin : ''}`,"worker-src 'self' blob:","frame-src https://www.youtube-nocookie.com","media-src 'self' blob:","object-src 'none'","base-uri 'self'","form-action 'self'"].join('; ');
 fs.writeFileSync(path.join(dist, 'patient-preview.css'), patientCss);
 fs.writeFileSync(path.join(dist, 'patient-preview.js'), `${patientJs}\nwindow.MyHealthPatient.init();\n`);
 // Content-hash query strings so a CDN never pairs new HTML with stale CSS/JS.
