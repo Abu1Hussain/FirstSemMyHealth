@@ -61,18 +61,30 @@ node check.cjs
 
 `build.cjs` generates the ten HTML pages, browser assets, the standalone preview, and page metadata. Edit source files rather than generated HTML. To serve locally when desired, run `node preview.cjs` and open the URL it prints.
 
-## Patient preview and AI chat on Amplify
+## Patient preview and MyHealth AI Chat
 
-Run `npm run build` and `npm run check`. ZIP the contents of `dist/` so `index.html` sits at the root, then upload the ZIP to Amplify Hosting. **See the app** opens a scrollable phone preview with [original Flutter captures](https://github.com/Meftah7/myhealthcare_v2/tree/main/docs/rebuild_screenshots/final_audit). **Try the app** opens the existing hosted Flutter demo. Select the Patient demo to explore the real workspace.
+The site is published by GitHub Pages at https://myhealthbh.online on every push to `main` (`.github/workflows/pages.yml`). **See the patient app** shows real Flutter screens with Home, Appointments and Health records tabs. **Try the app** opens the hosted Flutter demo. **Open AI chat** opens MyHealth AI Chat: a roomy panel in the device preview on laptops, and a full-screen chat on phones.
 
-Website chat uses the [MyHealth Report AI gateway](https://github.com/Meftah7/myhealthcare_v2/tree/main/services/report_ai). It sends the current message and up to 12 preceding chat turns to `POST /v1/chat`. The website chat has no access to the Flutter app’s records or attachments. Use synthetic information for the demo.
+### How the chat works
 
-Choose one way to enable chat before building the Amplify ZIP.
+- The chat opens the bundled **fictional** sample, `dist/assets/samples/myhealth-sample-lab-report.pdf`, and reads it in the browser with pdf.js 4.10.38 (`dist/vendor/pdfjs-4.10.38/`, the version the Flutter app uses). **View sample PDF** opens the same file. Reset clears the conversation and keeps the sample active; Close ends the session.
+- The PDF is the source of truth. Answers show the page they come from. Nothing about the report is written in the page source.
+- Report questions (summary, results, a named test, date, sample ID, report note) and MyHealth help topics go to the [MyHealth AI gateway](https://github.com/Meftah7/myhealthcare_v2/tree/main/services/report_ai). The browser sends only `{sampleId, intent, lang}` or `{topic, lang}`. Typed words, the PDF and the conversation never leave the browser.
+- A gateway answer is shown only if it describes the same PDF (SHA-256) with the same printed values and pages. Otherwise the chat answers from its own reading of the PDF and labels it **Read on this device**. Labels: **DeepSeek**, **DeepSeek · saved answer**, **Read on this device**, **MyHealth guide**.
+- Medical questions get the app's fixed reply and a **Book an Appointment** button; emergencies get the app's emergency message. Action buttons open verified Flutter routes (for example `#/patient/book`) in the demo app; after choosing the Patient demo, sign-in continues to that screen.
+- The chat needs the published site (https or localhost). `START-HERE.html` links to it instead.
 
-1. **Direct from the browser.** Register a dedicated browser client identifier in the gateway’s `REPORT_AI_CLIENT_TOKENS` and add the exact Amplify URL origin to `REPORT_AI_ORIGINS` in Render. In the environment running `npm run build`, set `REPORT_AI_BROWSER_CLIENT_ID` to that identifier. The identifier is visible in the built browser bundle. Keep `DEEPSEEK_API_KEY` on Render. Keep the configured build output out of Git.
-2. **Through your own server.** To keep the gateway credential private, set `REPORT_AI_RELAY_URL` at build time. Configure that server endpoint to accept `{message, history}`, use the server-held Bearer credential to call the gateway, and return the gateway’s JSON reply. Use application-level access controls and rate limits on that endpoint. For a cross-origin relay, allow the exact Amplify origin on the relay.
+### Configuration
 
-Without gateway configuration for this website, the screenshot preview and **Try the app** link work. The website displays a link to the hosted app in place of the chat form. The hosted Flutter app uses its own gateway configuration and browser origin.
+| GitHub Actions variable | Value |
+| --- | --- |
+| `REPORT_AI_ORIGIN` | `https://myhealth-ai-gateway.onrender.com` (exact origin, no path) |
+| `REPORT_AI_CLIENT_TOKEN` | This website's public installation token. It ships in the browser bundle by design and identifies the website build, not a visitor. |
+| `REPORT_AI_MODE` | Optional: `offline` builds a chat that only reads on the device. |
+
+On Render, `REPORT_AI_ORIGINS` must include `https://myhealthbh.online` and `REPORT_AI_CLIENT_TOKENS` must include the website token. `DEEPSEEK_API_KEY` stays on Render only. Each deploy runs `node gateway-check.cjs --smoke`: it fails when the token or origin is rejected, or when the gateway's fixture was made from a different PDF, and it warns when the gateway is unavailable.
+
+Local test against a local gateway: `REPORT_AI_ORIGIN=http://127.0.0.1:8790 REPORT_AI_CLIENT_TOKEN=<token> REPORT_AI_ALLOW_LOOPBACK=1 node build.cjs`, then `PORT=5174 node preview.cjs`. Rebuild with plain `node build.cjs` before committing so no token is stored in Git.
 
 ## Contact and publishing
 

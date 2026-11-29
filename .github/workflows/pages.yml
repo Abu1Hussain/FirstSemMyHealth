@@ -17,6 +17,13 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    env:
+      # Public chat configuration (repository variables, not secrets): the
+      # gateway origin and this website's installation token. The DeepSeek
+      # key stays on Render.
+      REPORT_AI_MODE: ${{ vars.REPORT_AI_MODE }}
+      REPORT_AI_ORIGIN: ${{ vars.REPORT_AI_ORIGIN }}
+      REPORT_AI_CLIENT_TOKEN: ${{ vars.REPORT_AI_CLIENT_TOKEN }}
     steps:
       - name: Checkout
         uses: actions/checkout@v6
@@ -28,6 +35,8 @@ jobs:
         run: |
           node build.cjs
           node check.cjs
+      - name: Validate AI chat gateway (CORS, token, live sample answer)
+        run: node gateway-check.cjs --smoke
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
       - name: Upload website

@@ -13,6 +13,24 @@ const standalone=fs.readFileSync(path.join(__dirname,'START-HERE.html'),'utf8');
 const patientHome=fs.readFileSync(path.join(dir,'index.html'),'utf8');
 assert(patientHome.includes('id="patient-preview"') && /src="patient-preview\.js\?v=[0-9a-f]{10}"/.test(patientHome), 'Home mounts the patient preview');
 assert.equal((patientHome.match(/data-preview-image=/g) || []).length, 3, 'Home includes three patient screenshots');
+// --- MyHealth AI Chat ---
+const config=require('./src/config.cjs'),{gatewayConfig}=require('./src/gateway-config.cjs');
+const samplePdf=fs.readFileSync(path.join(dir,config.sampleReport.path));assert.equal(samplePdf.subarray(0,5).toString(),'%PDF-','Sample PDF is bundled as a PDF');
+for(const f of ['pdf.min.js','pdf.worker.min.js','LICENSE.txt'])assert(fs.existsSync(path.join(dir,'vendor/pdfjs-4.10.38',f)),`pdf.js ${f} is bundled`);
+for(const text of ['data-chat-open','id="patient-chat"','MyHealth AI Chat','Sample mode','View sample PDF','data-chat-reset','data-chat-close','data-question="Summarize this report"','data-question="What is the hemoglobin result?"','data-question="How do I book an appointment?"',`href="${config.sampleReport.path}"`])assert(patientHome.includes(text),`Chat markup: ${text}`);
+const gw=gatewayConfig(process.env);
+for(const page of pages){const html=fs.readFileSync(path.join(dir,page+'.html'),'utf8');const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)?.[1];assert(csp&&/script-src 'self'(;|$)/.test(csp),`${page}: CSP present`);assert(csp.includes(`connect-src 'self'${gw.origin?' '+gw.origin:''};`),`${page}: CSP connect-src matches the gateway origin`);}
+// Values come from the PDF at run time, never from the UI source.
+const uiSources=['src/patient-ai.js','src/patient-policy.js','src/patient-chat.js','src/patient-preview.js','src/patient-preview.cjs','dist/patient-preview.js','dist/index.html'];
+for(const f of uiSources){const s=fs.readFileSync(path.join(__dirname,f),'utf8');for(const v of ['13.8','245 x 10','DEMO-017','18 November 2026'])assert(!s.includes(v),`${f}: hard-coded sample value ${v}`);}
+// No provider key anywhere; the offline file carries no client token.
+for(const f of fs.readdirSync(dir).filter(f=>/\.(html|js|css)$/.test(f)).map(f=>path.join(dir,f)).concat(path.join(__dirname,'START-HERE.html'))){const s=fs.readFileSync(f,'utf8');assert(!/\bsk-[A-Za-z0-9]{20,}/.test(s)&&!s.includes('DEEPSEEK_API_KEY'),`${path.basename(f)}: provider key`);}
+assert(/"token":""/.test(fs.readFileSync(path.join(__dirname,'START-HERE.html'),'utf8')),'START-HERE.html carries no client token');
+// Question routing (shared with the browser bundle).
+{const sandbox={};vm.createContext(sandbox);vm.runInContext(fs.readFileSync(path.join(__dirname,'src/sample-report.mjs'),'utf8').replace(/^export /gm,'')+fs.readFileSync(path.join(__dirname,'src/patient-policy.js'),'utf8')+';globalThis.classify=classifyQuestion;',sandbox);
+ const report={results:[{key:'hemoglobin',label:'Hemoglobin'},{key:'platelet_count',label:'Platelet count'}],text:'Hemoglobin\nPlatelet count'};
+ for(const [q,kind,intent] of [['Summarize this report','report','summary'],['What is the hemoglobin result?','report','result:hemoglobin'],['How do I book an appointment?','guide'],['What is the platelet count?','report','result:platelet_count'],['When was this report made?','report','report_date'],['Is my hemoglobin normal?','medical'],['Should I take iron tablets?','medical'],['ما هي نتيجة الهيموغلوبين؟','report','result:hemoglobin'],['What is my cholesterol?','report','not_listed'],['Does the report list reference ranges?','report','notes'],['What is hemoglobin?','definition'],["I can't breathe",'emergency'],['open my records','guide'],['hello','smalltalk']]){const r=sandbox.classify(q,report);assert.equal(r.kind,kind,`classify "${q}" kind`);if(intent)assert.equal(r.intent,intent,`classify "${q}" intent`);}
+ console.log('Chat: sample PDF, pdf.js, markup, CSP, no hard-coded values or keys, 14 question routes passed');}
 const all=pages.map(p=>fs.readFileSync(path.join(dir,p+'.html'),'utf8')).join('\n');for(const phrase of ['Sayed Hussain Ali Shubbar Hasan','info@myhealthbh.online','logistic','pharmacy','pending','family','Arabic','0.754','69 application tables'])assert(all.includes(phrase),`Coverage: ${phrase}`);
 console.log(`PASS: ${pages.length} pages; ${localLinks} local links/assets; ${images} image alternatives; JS syntax; standalone asset isolation; critical source coverage.`);
 
