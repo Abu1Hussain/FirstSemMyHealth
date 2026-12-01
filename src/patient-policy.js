@@ -168,3 +168,8 @@ function classifyQuestion(text, parsed) {
   if (SMALL_TALK.test(text)) return { ...base, kind: 'smalltalk' };
   return { ...base, kind: 'fallback' };
 }
+
+// The app's summary and small-talk rules (assistant_policy.dart _summaryRequest, _smallTalk).
+const SUMMARY_REQUEST = /\b(summari[sz]e|summary|explain|analy[sz]e|read) (my|the|this|a|an)? ?(report|pdf|results?|document|file)|\bwhat does (my|the|this) (report|pdf|result|document) say|لخص|لخّص|ملخص|اشرح|حلل|حلّل/i;
+const isSummaryRequest = text => SUMMARY_REQUEST.test(text);
+const isSmallTalk = text => SMALL_TALK.test(text);

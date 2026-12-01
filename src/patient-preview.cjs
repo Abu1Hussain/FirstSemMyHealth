@@ -7,52 +7,65 @@ const screens = [
 ];
 
 const svg = (paths, extra = '') => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"${extra}>${paths}</svg>`;
+// Material icons the app's Care Navigator uses (refresh, close, attach_file, send, description).
 const icons = {
   back: svg('<path d="M15 18l-6-6 6-6"/>'),
   close: svg('<path d="M6 6l12 12M18 6 6 18"/>'),
-  reset: svg('<path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/>'),
-  pdf: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4"/>'),
-  send: svg('<path d="M4 12 20 4l-6 16-3-7z"/>')
+  reset: svg('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
+  doc: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h6"/>'),
+  attach: svg('<path d="M21 11.5 12.6 19.9a5.5 5.5 0 0 1-7.8-7.8l8.5-8.5a3.7 3.7 0 0 1 5.2 5.2l-8.5 8.5a1.8 1.8 0 0 1-2.6-2.6l7.8-7.8"/>'),
+  send: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3.4 20.4 20.9 12 3.4 3.6 3.4 10.1 15.9 12 3.4 13.9z"/></svg>',
+  summarize: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16h4"/>')
 };
-const suggestions = ['Summarize this report', 'What is the report date?', 'How do I book an appointment?'];
 const sample = config.sampleReport;
 
+// The website version of the app's Care Navigator panel (care_navigator_panel.dart).
 const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="mh-chat-title" hidden>
       <div class="mh-chat-shell" aria-labelledby="mh-chat-title">
         <header class="mh-chat-head">
-          <button type="button" class="mh-icon-button mh-close" data-chat-close aria-label="Close AI chat">${icons.back}<span class="mh-close-back">Back</span>${icons.close}</button>
-          <img class="mh-logo" src="assets/logo.png" alt="" width="36" height="36">
+          <button type="button" class="mh-icon-button mh-back" data-chat-close aria-label="Close Care Navigator">${icons.back}</button>
+          <img class="mh-avatar" src="assets/care-navigator.png" alt="" width="40" height="40">
           <div class="mh-title">
-            <h3 id="mh-chat-title">MyHealth AI Chat <span class="mh-badge">Sample mode</span></h3>
+            <h3 id="mh-chat-title">Care Navigator</h3>
             <p class="mh-gateway" data-chat-gateway></p>
+            <button type="button" class="mh-recheck" data-chat-recheck hidden>Check again</button>
           </div>
-          <button type="button" class="mh-reset" data-chat-reset>${icons.reset}<span>Reset</span></button>
+          <button type="button" class="mh-icon-button" data-chat-reset aria-label="Restart conversation" title="Restart conversation">${icons.reset}</button>
+          <button type="button" class="mh-icon-button mh-close" data-chat-close aria-label="Close Care Navigator" title="Close">${icons.close}</button>
         </header>
-        <div class="mh-doc">
-          <span class="mh-doc-icon">${icons.pdf}</span>
-          <div class="mh-doc-text">
-            <span class="mh-doc-label">Attached document</span>
-            <strong data-doc-title>${esc(sample.file)}</strong>
-            <span class="mh-doc-state" data-doc-state></span>
-          </div>
-          <div class="mh-doc-actions">
-            <a class="mh-doc-link" href="${esc(sample.path)}" target="_blank" rel="noopener">View sample PDF<span class="sr-only"> (opens in a new tab)</span></a>
-            <button type="button" class="mh-doc-retry" data-doc-retry hidden>Try again</button>
-          </div>
+        <div class="mh-doc" data-doc hidden>
+          ${icons.doc}
+          <span class="mh-doc-title" data-doc-title></span>
+          <a class="mh-doc-link" data-doc-view href="#" target="_blank" rel="noopener" hidden>View original<span class="sr-only"> (opens in a new tab)</span></a>
+          <button type="button" class="mh-icon-button mh-doc-leave" data-doc-leave aria-label="Leave this document" title="Leave this document">${icons.close}</button>
         </div>
         <div class="mh-log" data-chat-log role="log" aria-label="Conversation" tabindex="0"></div>
-        <div class="mh-suggest" data-chat-suggest role="group" aria-label="Suggested questions">
-          ${suggestions.map(q => `<button type="button" data-question="${esc(q)}">${esc(q)}</button>`).join('')}
+        <div class="mh-attach" data-attach hidden>
+          <div class="mh-attach-row">
+            <span class="mh-attach-icon">${icons.doc}</span>
+            <div class="mh-attach-text"><strong data-attach-name></strong><span data-attach-meta></span></div>
+            <button type="button" class="mh-icon-button" data-attach-remove aria-label="Remove">${icons.close}</button>
+          </div>
+          <p class="mh-attach-status" data-attach-status aria-live="polite"></p>
+          <div class="mh-progress" data-attach-progress hidden><span></span></div>
+          <button type="button" class="mh-summarize" data-attach-summarize hidden>${icons.summarize}<span>Summarize</span></button>
+        </div>
+        <div class="mh-suggest" data-chat-suggest role="group" aria-label="Suggestions">
+          <button type="button" data-attach-sample>Attach the sample report</button>
+          <button type="button" data-question="How do I book an appointment?">How do I book an appointment?</button>
         </div>
         <form class="mh-form" data-chat-form>
-          <label class="sr-only" for="mh-input">Message MyHealth AI about the sample report or the app</label>
-          <textarea id="mh-input" rows="1" maxlength="1000" enterkeyhint="send" autocomplete="off" placeholder="Ask MyHealth AI…"></textarea>
-          <button type="submit" class="mh-send" data-chat-send>${icons.send}<span>Send</span></button>
+          <button type="button" class="mh-icon-button mh-attach-button" data-attach-open aria-label="Attach a document (PDF, Word or text)" title="Attach a document (PDF, Word or text)">${icons.attach}</button>
+          <input type="file" data-attach-input accept="${DOC_ACCEPT}" hidden>
+          <label class="sr-only" for="mh-input">Message Care Navigator</label>
+          <textarea id="mh-input" rows="1" maxlength="1000" enterkeyhint="send" autocomplete="off" placeholder="Ask about the app…"></textarea>
+          <button type="submit" class="mh-send" data-chat-send aria-label="Send">${icons.send}</button>
         </form>
-        <p class="mh-foot">Fictional sample · Not medical advice · Messages are answered by MyHealth AI (DeepSeek); names and IDs are removed first.</p>
+        <p class="mh-foot">Not medical advice · Files are read in your browser and never uploaded; names and IDs are removed before text goes to MyHealth AI (DeepSeek). <a href="${esc(sample.path)}" target="_blank" rel="noopener">Sample report (PDF)</a></p>
         <p class="sr-only" role="status" aria-live="polite" data-chat-announce></p>
       </div>
     </section>`;
+const DOC_ACCEPT = '.pdf,.docx,.doc,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain';
 
 module.exports = () => `<section class="section" id="patient-preview" aria-labelledby="patient-preview-title">
   <div class="wrap app-preview-grid">
