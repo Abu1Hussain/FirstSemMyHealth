@@ -146,15 +146,21 @@ function requiredFacts(report, intent) {
 
 // MyHealth AI gateway client for the public website chat.
 //
-// Only three requests ever leave the browser:
-//   GET  /v1/health                                  readiness (no body)
-//   POST /v1/care-guide         {topic, lang}        approved MyHealth help topics
-//   POST /v1/demo/sample-answer {sampleId, intent, lang}  the bundled fictional sample
-// Typed messages, conversation history, PDF bytes and report text are never sent.
-// The client token is a public installation token that identifies this website
-// build to the gateway; it does not identify a visitor or a patient.
+// The same requests the MyHealth app's Care Navigator makes
+// (lib/services/ai/report_ai_client.dart in Meftah7/myhealthcare_v2):
+//   GET  /v1/health                            readiness (no body)
+//   POST /v1/assistant                         open conversation: {message, history, role, lang, context}
+//   POST /v1/assistant/document/summarize      summary of the attached document's text
+//   POST /v1/assistant/document/ask            a question about what the document says
+//   POST /v1/care-guide                        what a test measures (generic definition)
+// The visitor's typed message, the recent conversation and the fictional sample
+// report's text are sent to the gateway, which removes identifiers again before
+// DeepSeek sees them. The client token is a public installation token that
+// identifies this website build to the gateway; it does not identify a visitor.
 
-const GATEWAY_TIMEOUTS = { health: 45000, answer: 35000 };
+const GATEWAY_TIMEOUTS = { health: 45000, answer: 45000, summary: 90000 };
+const ASSISTANT_LIMITS = { messageChars: 1000, historyTurns: 20, turnChars: 2000, maxTargets: 3 };
+const DOCUMENT_LIMITS = { textChars: 50000, questionChars: 1000, historyTurns: 12, turnChars: 2000 };
 
 class GatewayFailure extends Error {
   constructor(kind, message) { super(message); this.kind = kind; }
@@ -162,13 +168,14 @@ class GatewayFailure extends Error {
 
 const gatewayFailureText = {
   unreachable: 'Could not reach the MyHealth AI service.',
-  timeout: 'The MyHealth AI service took too long to answer.',
+  timeout: 'MyHealth AI took too long to answer. Try again.',
   unauthorized: 'The MyHealth AI service did not recognise this website.',
   origin: 'The MyHealth AI service has not allowed this website address yet.',
-  rate_limited: 'The MyHealth AI service is busy. Try again in a minute.',
-  unavailable: 'DeepSeek is not available right now.',
-  invalid: 'DeepSeek could not give an answer that matches the report.',
-  failed: 'The MyHealth AI service could not answer.'
+  rate_limited: 'Too many requests in a short time. Wait a minute, then try again.',
+  unavailable: 'MyHealth AI is not available right now.',
+  rejected: 'This message could not be sent (it may be too long).',
+  invalid: 'MyHealth AI could not give a usable answer. Try again.',
+  failed: 'MyHealth AI could not answer right now. Try again.'
 };
 
 function gatewayKind(status, code) {
@@ -177,16 +184,20 @@ function gatewayKind(status, code) {
   if (status === 429 || code === 'provider_busy') return 'rate_limited';
   if (status === 504 || code === 'provider_timeout') return 'timeout';
   if (code === 'invalid_reply') return 'invalid';
-  if (status === 503) return 'unavailable';
+  if (code === 'invalid' || code === 'too_large' || [400, 413, 415].includes(status)) return 'rejected';
+  if (status === 503 || status === 404) return 'unavailable';
   return 'failed';
 }
+
+const bounded = (text, max) => (text.length > max ? text.slice(0, max) : text);
+const stringList = v => (Array.isArray(v) ? v.filter(s => typeof s === 'string' && s.trim()).map(s => s.trim()) : []);
 
 function createGatewayClient(config) {
   const origin = config.gateway;
   const token = config.token;
   const enabled = Boolean(origin && token && window.location.protocol !== 'file:');
 
-  async function call(path, body, timeoutMs, signal) {
+  async function call(path, body, timeoutMs, signal, extraHeaders = {}) {
     if (!enabled) throw new GatewayFailure('unavailable', gatewayFailureText.unavailable);
     const timer = AbortSignal.timeout(timeoutMs);
     const combined = signal && AbortSignal.any ? AbortSignal.any([signal, timer]) : timer;
@@ -195,7 +206,7 @@ function createGatewayClient(config) {
       response = await fetch(new URL(path, origin), {
         method: body ? 'POST' : 'GET',
         mode: 'cors', credentials: 'omit', redirect: 'error', cache: 'no-store', referrerPolicy: 'no-referrer',
-        headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { Accept: 'application/json', Authorization: `Bearer ${token}`, ...(body ? { 'Content-Type': 'application/json' } : {}), ...extraHeaders },
         body: body ? JSON.stringify(body) : undefined,
         signal: combined
       });
@@ -209,15 +220,82 @@ function createGatewayClient(config) {
       const kind = gatewayKind(response.status, data?.code);
       throw new GatewayFailure(kind, gatewayFailureText[kind]);
     }
-    if (!data || typeof data !== 'object') throw new GatewayFailure('failed', gatewayFailureText.failed);
+    if (!data || typeof data !== 'object') throw new GatewayFailure('invalid', gatewayFailureText.invalid);
     return data;
+  }
+
+  /** One turn of MyHealth AI's open conversation, as the app sends it. */
+  async function assistant({ message, history, lang, hasDocument }, signal) {
+    const turns = history.filter(t => t.text.trim()).slice(-ASSISTANT_LIMITS.historyTurns);
+    const data = await call('/v1/assistant', {
+      message: bounded(message, ASSISTANT_LIMITS.messageChars),
+      history: turns.map(t => ({
+        role: t.role,
+        text: bounded(t.text.trim(), ASSISTANT_LIMITS.turnChars),
+        ...(t.role === 'assistant' && t.targets?.length ? { targets: t.targets.slice(0, ASSISTANT_LIMITS.maxTargets) } : {})
+      })),
+      role: 'patient',
+      lang,
+      ...(hasDocument ? { context: { hasDocument: true } } : {})
+    }, GATEWAY_TIMEOUTS.answer, signal);
+    if (typeof data.message !== 'string' || !data.message.trim() || !['deepseek', 'cache', 'local'].includes(data.source) ||
+        (data.actions !== undefined && !Array.isArray(data.actions))) {
+      throw new GatewayFailure('invalid', gatewayFailureText.invalid);
+    }
+    return {
+      message: data.message.trim(),
+      status: data.status,
+      source: data.source,
+      // Only navigation exists; anything else is ignored.
+      targets: (data.actions ?? []).filter(a => a && a.type === 'navigate' && typeof a.target_id === 'string')
+        .map(a => ({ id: a.target_id, label: typeof a.label === 'string' ? a.label : null })),
+      emergency: data.emergency === true,
+      medical: data.medical === true,
+      fixed: data.fixed === true,
+      note: typeof data.note === 'string' ? data.note : null
+    };
+  }
+
+  /** MyHealth AI's summary of the attached document. */
+  async function summarize({ text, lang, complete }, signal) {
+    const sent = bounded(text, 120000);
+    const key = `site${Date.now()}${Math.random().toString(36).slice(2, 10)}`;
+    // No sourceChars: the gateway removes identifiers (a sample ID becomes "[id]"), which
+    // shortens the text, so it measures coverage on the text it actually reads.
+    const data = await call('/v1/assistant/document/summarize', {
+      text: sent, lang, extractionComplete: complete && sent.length === text.length
+    }, GATEWAY_TIMEOUTS.summary, signal, { 'Idempotency-Key': key });
+    if (typeof data.overview !== 'string' || !data.overview.trim()) throw new GatewayFailure('invalid', gatewayFailureText.invalid);
+    return {
+      overview: data.overview.trim(), points: stringList(data.points), quotes: stringList(data.quotes),
+      readable: data.readable !== false, complete: data.coverage?.complete !== false
+    };
+  }
+
+  /** MyHealth AI's answer about what the attached document says. */
+  async function ask({ text, question, history }, signal) {
+    const data = await call('/v1/assistant/document/ask', {
+      text: bounded(text, DOCUMENT_LIMITS.textChars),
+      question: bounded(question, DOCUMENT_LIMITS.questionChars),
+      history: history.filter(t => t.text.trim()).slice(-DOCUMENT_LIMITS.historyTurns)
+        .map(t => ({ role: t.role, text: bounded(t.text.trim(), DOCUMENT_LIMITS.turnChars) }))
+    }, GATEWAY_TIMEOUTS.answer, signal);
+    if (typeof data.answer !== 'string' || !data.answer.trim()) throw new GatewayFailure('invalid', gatewayFailureText.invalid);
+    return {
+      answer: data.answer.trim(), supported: data.supported === true, quotes: stringList(data.quotes),
+      actions: [...new Set([data.action, ...stringList(data.actions)].filter(a => typeof a === 'string'))],
+      refusal: data.refusal === true || data.medical === true, emergency: data.emergency === true,
+      note: typeof data.note === 'string' ? data.note : null
+    };
   }
 
   return {
     enabled,
     health: signal => call('/v1/health', null, GATEWAY_TIMEOUTS.health, signal),
     careGuide: (topic, lang, signal) => call('/v1/care-guide', { topic, lang }, GATEWAY_TIMEOUTS.answer, signal),
-    sampleAnswer: (sampleId, intent, lang, signal) => call('/v1/demo/sample-answer', { sampleId, intent, lang }, GATEWAY_TIMEOUTS.answer, signal)
+    assistant,
+    summarize,
+    ask
   };
 }
 
@@ -394,16 +472,22 @@ function classifyQuestion(text, parsed) {
 
 // MyHealth AI Chat on the public website: one chat, opened from "Open AI chat".
 //
-// The bundled fictional sample PDF is read in the browser with pdf.js and is
-// the source of truth for every answer about it. Report and help questions are
-// answered by DeepSeek through the MyHealth gateway when it is available; each
-// gateway answer is checked against this browser's own reading of the same PDF
-// (same SHA-256, same printed values and pages) before it is shown. Otherwise
-// the answer is built from the browser's reading and labelled "Read on this
-// device". Visitor text never leaves the browser: only a topic or intent id.
+// It works like the MyHealth app's Care Navigator for a signed-in patient with
+// a document attached (lib/features/ai_chat/application/care_navigator.dart in
+// Meftah7/myhealthcare_v2). The attached document is the bundled fictional
+// sample PDF, read in the browser with pdf.js.
+//
+//   - Emergencies and a plain "open X" are answered at once, as in the app.
+//   - "Summarize" goes to MyHealth AI's document summary; questions about what
+//     the report says go to its document lookup (answers quote the document).
+//   - Everything else is MyHealth AI's open conversation (DeepSeek through the
+//     MyHealth gateway): the same replies, refusals and page buttons as the app.
+//   - When the gateway cannot be reached, the chat answers from its own reading
+//     of the PDF and the saved MyHealth guide, and labels those answers.
 
 const APP_ACTIONS = {
   book_appointment: { route: '/patient/book', en: 'Book an Appointment', ar: 'احجز موعدًا' },
+  open_appointments: { route: '/patient/book', en: 'Open appointments', ar: 'فتح المواعيد' },
   open_appointment_history: { route: '/patient/book/history', en: 'Open appointments', ar: 'فتح المواعيد' },
   open_records: { route: '/patient/timeline', en: 'Open Health Records', ar: 'فتح السجلات الصحية' },
   open_messages: { route: '/patient/home/messages', en: 'Message my doctor', ar: 'راسل طبيبك' },
@@ -411,6 +495,28 @@ const APP_ACTIONS = {
   open_sick_leave: { route: '/patient/timeline/documents', en: 'Open Documents', ar: 'فتح المستندات' },
   open_payments: { route: '/patient/home/billing', en: 'Open payments', ar: 'فتح المدفوعات' },
   open_profile: { route: '/patient/settings', en: 'Open My Profile', ar: 'فتح ملفي الشخصي' }
+};
+
+// Patient pages MyHealth AI may offer (navigation_routes in the app's
+// assets/ai/myhealth_ai_knowledge.json). The gateway sends the button label.
+const TARGET_ROUTES = {
+  policy_terms: '/policies/terms', policy_privacy: '/policies/privacy',
+  patient_home: '/patient/home', open_appointments: '/patient/book', book_appointment: '/patient/book',
+  open_appointment_history: '/patient/book/history', patient_find_clinic: '/patient/book/clinic',
+  patient_find_doctor: '/patient/book/doctor', patient_specialty_guide: '/patient/book/specialties',
+  patient_visited_doctors: '/patient/appointments/doctors', open_records: '/patient/timeline',
+  open_medications: '/patient/timeline?view=medications', patient_imaging: '/patient/timeline/imaging',
+  patient_allergies: '/patient/timeline/allergies', open_sick_leave: '/patient/timeline/documents',
+  open_messages: '/patient/home/messages', patient_services: '/patient/services',
+  patient_notifications: '/patient/home/notifications', open_payments: '/patient/home/billing',
+  patient_vitals: '/patient/home/vitals', patient_summary: '/patient/summary', open_nutrition: '/patient/nutrition',
+  patient_home_visit: '/patient/home/home-visit', patient_calculators: '/patient/home/calculators',
+  patient_bmi: '/patient/home/calculators/bmi', patient_ideal_weight: '/patient/home/calculators/ideal-weight',
+  patient_body_fat: '/patient/home/calculators/body-fat', patient_due_date: '/patient/home/calculators/due-date',
+  patient_ovulation: '/patient/home/calculators/ovulation', patient_general_converters: '/patient/home/converters/general',
+  patient_converters: '/patient/home/converters', patient_emergency: '/patient/home/emergency', patient_faq: '/patient/home/faq',
+  open_profile: '/patient/settings', patient_personal: '/patient/settings/personal', patient_health_details: '/patient/settings/health',
+  patient_preferences: '/patient/settings/preferences', patient_family: '/patient/settings/family'
 };
 
 // The app's fixed navigation text (AssistantText.navigation) per action.
@@ -427,48 +533,55 @@ const NAV_TEXT = {
 
 const TEXT = {
   en: {
-    welcome: 'Hi! I am MyHealth AI. The sample report is open. Ask what it says, or how to use MyHealth.',
+    welcome: 'Hi! I’m MyHealth AI. The sample report is attached. Ask me to summarize it, ask what it says, or ask how to do something in MyHealth.',
     emergency: 'If this is an emergency, call your local emergency number now (999 in Bahrain) or go to the nearest emergency department. This assistant cannot help in an emergency.',
-    medical: 'I can explain what this sample report says and help you use MyHealth. I can’t answer medical questions or say what a result means for you. Please ask a doctor.',
-    medicine: 'I can explain what this sample report says and help you use MyHealth. I can’t give advice about medicines or doses. Please ask a pharmacist or a doctor.',
-    privacy: 'This demo reads the sample PDF in your browser. For a question, it sends only the sample name, the question type (for example “summary”) and the language to MyHealth’s AI service. That service asks DeepSeek using its own copy of the same fictional report. Your typed words, the PDF and the conversation are never sent.',
-    smalltalk: 'Hello! Ask me about the sample report, or how to do something in MyHealth.',
-    fallback: 'I can explain what the sample report says and help you use MyHealth. Try one of the suggested questions.',
+    medical: 'I can help you understand what is written in your medical report, but I cannot provide medical advice. Please contact a healthcare professional for further assistance.',
+    privacy: 'This demo reads the fictional sample PDF in your browser. Your message and the recent conversation are sent to MyHealth AI, which removes names, IDs, phone numbers, emails and similar details before asking DeepSeek. For a summary or a question about the report, the sample’s text is sent the same way. The PDF file itself is not sent.',
+    fallback: 'I can help you book or manage appointments, find your records and documents, message your doctor, change settings, or summarize a document you attach. What would you like to do?',
     notFound: 'I couldn’t find that information in this document.',
     notListed: t => `This sample report does not list ${t}.`,
     lists: list => `It lists: ${list}.`,
     docError: 'I can’t read the sample report right now, so I can’t answer report questions yet. Use “Try again” on the report above.',
-    guideDown: 'DeepSeek is not available for this answer. Try again.',
-    fallbackNote: reason => `${reason} This answer was read from the PDF on this device.`,
-    guideNote: reason => `${reason} This is MyHealth’s saved guide.`,
-    mismatch: 'DeepSeek’s answer did not match the PDF, so this answer was read on this device.',
+    guideDown: 'MyHealth AI is not available for this answer. Try again.',
+    offlineNote: reason => `${reason} This answer was made on this device.`,
+    partial: 'This summary covers only part of the document.',
+    fromDocument: 'From your document:',
+    liveDisclaimer: 'AI summary of what the document says — not medical advice.',
+    howMade: 'How this answer was made',
+    madeDocument: 'MyHealth read the sample document in your browser. The gateway removed names, patient and document IDs, phone numbers, emails, addresses and some dates, then sent the remaining text to DeepSeek to make this answer. The PDF file was not sent.',
+    answering: 'Answering…',
     appNote: 'Opens the MyHealth demo app. Choose the Patient demo to continue.'
   },
   ar: {
-    welcome: 'مرحبًا! أنا مساعد ماي هيلث. تقرير العينة مفتوح. اسأل عمّا يذكره أو عن طريقة استخدام ماي هيلث.',
+    welcome: 'مرحبًا! أنا مساعد ماي هيلث الذكي. تقرير العينة مرفق. اطلب مني تلخيصه، أو اسأل عمّا يذكره، أو عن طريقة القيام بشيء في ماي هيلث.',
     emergency: 'إذا كانت هذه حالة طارئة، اتصل برقم الطوارئ المحلي الآن (999 في البحرين) أو توجّه إلى أقرب قسم طوارئ. لا يستطيع هذا المساعد المساعدة في حالات الطوارئ.',
-    medical: 'يمكنني شرح ما يذكره تقرير العينة ومساعدتك في استخدام ماي هيلث، لكن لا يمكنني الإجابة عن الأسئلة الطبية أو شرح معنى النتيجة لك. يرجى سؤال الطبيب.',
-    medicine: 'يمكنني شرح ما يذكره تقرير العينة ومساعدتك في استخدام ماي هيلث، لكن لا يمكنني تقديم نصائح عن الأدوية أو الجرعات. يرجى سؤال الصيدلي أو الطبيب.',
-    privacy: 'يقرأ هذا العرض ملف PDF في متصفحك. عند السؤال يرسل فقط اسم العينة ونوع السؤال واللغة إلى خدمة ماي هيلث للذكاء الاصطناعي، والتي تسأل DeepSeek باستخدام نسختها من التقرير الخيالي نفسه. لا تُرسل كلماتك أو الملف أو المحادثة.',
-    smalltalk: 'مرحبًا! اسألني عن تقرير العينة أو عن طريقة القيام بشيء في ماي هيلث.',
-    fallback: 'يمكنني شرح ما يذكره تقرير العينة ومساعدتك في استخدام ماي هيلث. جرّب أحد الأسئلة المقترحة.',
+    medical: 'يمكنني مساعدتك في فهم ما هو مكتوب في تقريرك الطبي، لكن لا يمكنني تقديم نصيحة طبية. يرجى التواصل مع مختص رعاية صحية لمزيد من المساعدة.',
+    privacy: 'يقرأ هذا العرض ملف PDF الخيالي في متصفحك. تُرسل رسالتك والمحادثة الأخيرة إلى مساعد ماي هيلث الذكي، الذي يحذف الأسماء والمعرّفات وأرقام الهواتف والبريد الإلكتروني وما شابهها قبل سؤال DeepSeek. وعند طلب ملخص أو سؤال عن التقرير يُرسل نص العينة بالطريقة نفسها. لا يُرسل ملف PDF نفسه.',
+    fallback: 'يمكنني مساعدتك في حجز المواعيد وإدارتها، والعثور على سجلاتك ومستنداتك، ومراسلة طبيبك، وتغيير الإعدادات، أو تلخيص مستند ترفقه. ماذا تريد أن تفعل؟',
     notFound: 'لم أجد هذه المعلومة في هذا المستند.',
     notListed: t => `لا يذكر تقرير العينة ${t}.`,
     lists: list => `يذكر: ${list}.`,
     docError: 'لا يمكنني قراءة تقرير العينة الآن، لذلك لا يمكنني الإجابة عن أسئلة التقرير بعد. استخدم «حاول مرة أخرى» على التقرير في الأعلى.',
-    guideDown: 'DeepSeek غير متاح لهذه الإجابة. حاول مرة أخرى.',
-    fallbackNote: reason => `${reason} تمت قراءة هذه الإجابة من ملف PDF على هذا الجهاز.`,
-    guideNote: reason => `${reason} هذا هو الدليل المحفوظ في ماي هيلث.`,
-    mismatch: 'لم تطابق إجابة DeepSeek ملف PDF، لذلك تمت قراءة هذه الإجابة على هذا الجهاز.',
+    guideDown: 'مساعد ماي هيلث الذكي غير متاح لهذه الإجابة. حاول مرة أخرى.',
+    offlineNote: reason => `${reason} أُعدت هذه الإجابة على هذا الجهاز.`,
+    partial: 'يغطي هذا الملخص جزءًا فقط من المستند.',
+    fromDocument: 'من مستندك:',
+    liveDisclaimer: 'ملخص بالذكاء الاصطناعي لما يذكره المستند — ليس نصيحة طبية.',
+    howMade: 'كيف أُعدت هذه الإجابة؟',
+    madeDocument: 'قرأ ماي هيلث مستند العينة في متصفحك. حذفت الخدمة الأسماء ومعرّفات المريض والمستند وأرقام الهواتف والبريد الإلكتروني والعناوين وبعض التواريخ، ثم أرسلت النص المتبقي إلى DeepSeek لإعداد هذه الإجابة. لم يُرسل ملف PDF.',
+    answering: 'جارٍ الإجابة…',
     appNote: 'يفتح تطبيق ماي هيلث التجريبي. اختر حساب المريض التجريبي للمتابعة.'
   }
 };
 
+// The app's source labels (care_navigator_panel.dart). Fixed replies,
+// emergencies and medical refusals carry no label, as in the app.
 const LABELS = {
   deepseek: ['DeepSeek', 'DeepSeek'],
-  saved: ['DeepSeek · saved answer', 'DeepSeek · إجابة محفوظة'],
-  device: ['Read on this device', 'مقروء على هذا الجهاز'],
-  guide: ['MyHealth guide', 'دليل ماي هيلث']
+  saved: ['Saved general explanation', 'شرح عام محفوظ'],
+  device: ['Read on this device · not AI', 'مقروء على هذا الجهاز · ليس ذكاءً اصطناعيًا'],
+  guide: ['On-device guide · not AI', 'دليل على الجهاز · ليس ذكاءً اصطناعيًا'],
+  error: ['Not answered', 'لم تتم الإجابة']
 };
 
 // --- Reading the sample PDF --------------------------------------------------
@@ -509,7 +622,7 @@ async function readSamplePdf(config, signal) {
   }
 }
 
-// --- Answers built from this browser's reading of the PDF --------------------
+// --- Answers built from this browser's reading of the PDF (offline) ---------
 
 function localReportAnswer(doc, intent, lang, test) {
   const t = TEXT[lang];
@@ -549,23 +662,19 @@ function localReportAnswer(doc, intent, lang, test) {
   }
 }
 
-/** A gateway answer, accepted only if it matches this browser's PDF reading. */
-function checkedGatewayAnswer(data, doc, config, intent) {
-  if (data.sampleId !== config.sample.id || data.intent !== intent || data.sha256 !== doc.sha256) return null;
-  if (typeof data.answer !== 'string' || !data.answer.trim() || data.answer.length > 800 || /https?:\/\/|www\./i.test(data.answer)) return null;
-  if (!Array.isArray(data.citations)) return null;
-  const citations = [];
-  for (const c of data.citations) {
-    const local = doc.facts.get(c?.field);
-    if (!local || local.page !== c.page || local.text !== c.text) return null;
-    citations.push(local);
+/** The PDF pages a quote from the document appears on. */
+function quotePages(doc, quotes) {
+  const squash = s => s.replace(/\s+/g, ' ').trim().toLowerCase();
+  const pages = new Set();
+  for (const q of quotes) {
+    // The gateway quotes the redacted text: match the parts around "[id]" and similar.
+    const parts = squash(q).split(/\[(?:id|removed|name)\]/).map(s => s.trim()).filter(Boolean);
+    for (const p of doc.pages) {
+      const text = squash(p.lines.map(l => l.text).join(' '));
+      if (parts.length && parts.every(part => text.includes(part))) pages.add(p.page);
+    }
   }
-  const squash = s => s.replace(/\s+/g, ' ');
-  for (const field of requiredFacts(doc.report, intent)) {
-    if (!citations.some(c => c.field === field)) return null;
-    if (!field.startsWith('note:') && !squash(data.answer).includes(squash(doc.facts.get(field).text))) return null;
-  }
-  return { text: data.answer.trim(), citations, saved: data.source === 'cache' };
+  return [...pages].filter(Number.isInteger).map(page => ({ page }));
 }
 
 // --- The chat ------------------------------------------------------------------
@@ -599,19 +708,18 @@ function initPatientChat(root, config) {
   let ids = 0;
 
   const announce = text => { announcer.textContent = ''; window.setTimeout(() => { announcer.textContent = text; }, 30); };
-  const appHref = id => `${config.appBase}#${APP_ACTIONS[id].route}`;
+  const appLink = route => `${config.appBase}#${route}`;
 
   // --- Status lines ---
   function renderGateway() {
     const g = state.gateway;
     const text = {
-      off: 'Answers are read on this device · DeepSeek is not connected on this page',
-      idle: 'DeepSeek: not checked yet',
-      checking: 'Checking DeepSeek…',
-      waking: 'Waking up the MyHealth AI service (this can take up to a minute)…',
-      ready: 'DeepSeek connected',
-      guideOnly: 'DeepSeek connected for MyHealth help · report answers are read on this device',
-      unavailable: `DeepSeek unavailable · answers are read on this device${g.reason ? ` (${g.reason})` : ''}`
+      off: 'MyHealth AI is not connected on this page · answers are made on this device',
+      idle: 'MyHealth AI: not checked yet',
+      checking: 'Connecting to MyHealth AI…',
+      waking: 'Waking up MyHealth AI (this can take up to a minute)…',
+      ready: 'MyHealth AI connected · DeepSeek',
+      unavailable: `MyHealth AI unavailable · answers are made on this device${g.reason ? ` (${g.reason})` : ''}`
     }[g.status];
     gatewayLine.textContent = text;
     gatewayLine.dataset.state = g.status;
@@ -621,7 +729,7 @@ function initPatientChat(root, config) {
     docTitle.textContent = d.status === 'ready' ? d.data.report.title.value : config.sample.file;
     docState.textContent = {
       idle: 'Not opened yet', loading: 'Reading the PDF on this device…',
-      ready: d.status === 'ready' ? `PDF · ${d.data.report.pageCount} page${d.data.report.pageCount === 1 ? '' : 's'} · read on this device` : '',
+      ready: d.status === 'ready' ? `PDF · ${d.data.report.pageCount} page${d.data.report.pageCount === 1 ? '' : 's'} · attached` : '',
       error: d.error
     }[d.status];
     docState.dataset.state = d.status;
@@ -639,11 +747,26 @@ function initPatientChat(root, config) {
     Object.assign(item, next);
     renderMessages();
   }
+  function appButton(href, text, lang) {
+    const a = document.createElement('a');
+    a.className = 'mh-action';
+    a.href = href;
+    a.target = '_blank';
+    a.rel = 'noopener noreferrer';
+    a.textContent = text;
+    const hint = document.createElement('span');
+    hint.className = 'sr-only';
+    hint.textContent = ` (${TEXT[lang].appNote} Opens in a new tab.)`;
+    a.append(hint);
+    return a;
+  }
   function messageNode(m) {
+    const lang = m.lang === 'ar' ? 'ar' : 'en';
+    const t = TEXT[lang];
     const el = document.createElement('div');
-    el.className = `mh-msg ${m.role}${m.alert ? ' alert' : ''}${m.pending ? ' pending' : ''}`;
+    el.className = `mh-msg ${m.role}${m.alert ? ' alert' : ''}${m.pending ? ' pending' : ''}${m.label === 'error' ? ' error' : ''}`;
     el.dataset.id = m.id;
-    if (m.lang === 'ar') { el.dir = 'rtl'; el.lang = 'ar'; }
+    if (lang === 'ar') { el.dir = 'rtl'; el.lang = 'ar'; }
     const who = document.createElement('span');
     who.className = 'sr-only';
     who.textContent = m.role === 'user' ? 'You said: ' : 'MyHealth AI: ';
@@ -653,14 +776,26 @@ function initPatientChat(root, config) {
     if (m.label) {
       const label = document.createElement('span');
       label.className = `mh-source ${m.label}`;
-      label.textContent = LABELS[m.label][m.lang === 'ar' ? 1 : 0];
+      label.textContent = LABELS[m.label][lang === 'ar' ? 1 : 0];
       el.prepend(label);
+    }
+    if (m.quotes?.length) {
+      const head = document.createElement('p');
+      head.className = 'mh-cite';
+      head.textContent = t.fromDocument;
+      el.append(head);
+      for (const q of m.quotes) {
+        const quote = document.createElement('blockquote');
+        quote.className = 'mh-quote';
+        quote.textContent = q;
+        el.append(quote);
+      }
     }
     if (m.citations?.length) {
       const pages = [...new Set(m.citations.map(c => c.page))].sort((a, b) => a - b);
       const cite = document.createElement('p');
       cite.className = 'mh-cite';
-      cite.textContent = m.lang === 'ar' ? `المصدر: ملف PDF للعينة، صفحة ${pages.join('، ')}` : `Source: sample PDF, page${pages.length > 1 ? 's' : ''} ${pages.join(', ')}`;
+      cite.textContent = lang === 'ar' ? `المصدر: ملف PDF للعينة، صفحة ${pages.join('، ')}` : `Source: sample PDF, page${pages.length > 1 ? 's' : ''} ${pages.join(', ')}`;
       el.append(cite);
     }
     if (m.note) {
@@ -669,37 +804,44 @@ function initPatientChat(root, config) {
       note.textContent = m.note;
       el.append(note);
     }
-    if (m.actions?.length || m.retry) {
+    if (m.details) {
+      const details = document.createElement('details');
+      details.className = 'mh-details';
+      const summary = document.createElement('summary');
+      summary.textContent = t.howMade;
+      const body = document.createElement('p');
+      body.textContent = m.details;
+      details.append(summary, body);
+      el.append(details);
+    }
+    if (m.disclaimer) {
+      const d = document.createElement('p');
+      d.className = 'mh-cite';
+      d.textContent = t.liveDisclaimer;
+      el.append(d);
+    }
+    const buttons = [
+      ...(m.actions ?? []).filter(id => APP_ACTIONS[id]).map(id => [appLink(APP_ACTIONS[id].route), APP_ACTIONS[id][lang]]),
+      ...(m.targets ?? []).filter(tg => TARGET_ROUTES[tg.id] && tg.label).map(tg => [appLink(TARGET_ROUTES[tg.id]), tg.label])
+    ];
+    if (buttons.length || m.retry) {
       const row = document.createElement('div');
       row.className = 'mh-actions';
-      for (const id of m.actions ?? []) {
-        const a = document.createElement('a');
-        a.className = 'mh-action';
-        a.href = appHref(id);
-        a.target = '_blank';
-        a.rel = 'noopener noreferrer';
-        a.dataset.action = id;
-        a.textContent = APP_ACTIONS[id][m.lang === 'ar' ? 'ar' : 'en'];
-        const hint = document.createElement('span');
-        hint.className = 'sr-only';
-        hint.textContent = ` (${TEXT[m.lang === 'ar' ? 'ar' : 'en'].appNote} Opens in a new tab.)`;
-        a.append(hint);
-        row.append(a);
-      }
+      for (const [href, label] of buttons) row.append(appButton(href, label, lang));
       if (m.retry) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'mh-retry';
-        b.textContent = m.lang === 'ar' ? 'أعد المحاولة مع DeepSeek' : 'Retry with DeepSeek';
+        b.textContent = lang === 'ar' ? 'حاول مرة أخرى' : 'Try again';
         b.disabled = state.busy;
         b.addEventListener('click', () => retry(m));
         row.append(b);
       }
       el.append(row);
-      if (m.actions?.length) {
+      if (buttons.length) {
         const note = document.createElement('p');
         note.className = 'mh-app-note';
-        note.textContent = TEXT[m.lang === 'ar' ? 'ar' : 'en'].appNote;
+        note.textContent = t.appNote;
         el.append(note);
       }
     }
@@ -725,7 +867,7 @@ function initPatientChat(root, config) {
       if (session !== state.session) throw Object.assign(new Error('cancelled'), { cancelled: true });
       state.doc = { status: 'ready', data };
       renderDoc();
-      announce(`Sample report ready: ${data.report.title.value}.`);
+      announce(`Sample report attached: ${data.report.title.value}.`);
       return data;
     }, error => {
       if (!error.cancelled && session === state.session) {
@@ -740,126 +882,184 @@ function initPatientChat(root, config) {
 
   // --- Gateway readiness ---
   let wakeTimer;
-  async function checkGateway() {
-    if (!gateway.enabled || ['checking', 'waking', 'ready', 'guideOnly'].includes(state.gateway.status)) return;
+  let healthPromise = null;
+  function checkGateway() {
+    if (!gateway.enabled || state.gateway.status === 'ready') return Promise.resolve();
+    if (healthPromise) return healthPromise;
     state.gateway = { status: 'checking' };
     renderGateway();
     wakeTimer = window.setTimeout(() => { if (state.gateway.status === 'checking') { state.gateway = { status: 'waking' }; renderGateway(); } }, 6000);
-    try {
-      const health = await gateway.health();
-      state.gateway = health.ready && health.demoSample ? { status: 'ready' } : health.ready && health.careGuide ? { status: 'guideOnly' } : { status: 'unavailable', reason: 'not configured' };
-    } catch (error) {
+    healthPromise = gateway.health().then(health => {
+      state.gateway = health.ready && health.assistant ? { status: 'ready', documents: health.assistantDocuments === true } : { status: 'unavailable', reason: 'not configured' };
+    }, error => {
       state.gateway = { status: 'unavailable', reason: error.message.replace(/\.$/, '') };
-    } finally {
+    }).finally(() => {
       window.clearTimeout(wakeTimer);
+      healthPromise = null;
       renderGateway();
-    }
+    });
+    return healthPromise;
   }
-  const gatewayFor = kind => (kind === 'sample' ? state.gateway.status === 'ready' : ['ready', 'guideOnly'].includes(state.gateway.status)) || ['idle', 'checking', 'waking'].includes(state.gateway.status) && gateway.enabled;
+
+  // --- Conversation history, as the app sends it ---
+  const turns = (channel, before) => state.messages
+    .filter(m => m.channel === channel && m !== before && !m.pending && m.label !== 'error' && m.text.trim() && m.id < before.id)
+    .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', text: m.text, targets: (m.targets ?? []).map(tg => tg.id) }));
 
   // --- Answering ---
-  async function answerReport(q, pending) {
-    const t = TEXT[q.lang];
-    let doc;
-    try {
-      doc = await loadDocument();
-    } catch (error) {
-      if (error.cancelled) return;
-      replace(pending, { pending: false, text: t.docError, label: 'guide' });
-      return;
+  const OFFLINE_KINDS = ['unreachable', 'unauthorized', 'origin', 'unavailable'];
+
+  /** A failed MyHealth AI call: on-device answer when the service is not usable here, else "try again". */
+  function failed(error, q, pending, user) {
+    if (error.kind === 'cancelled') return null;
+    if (OFFLINE_KINDS.includes(error.kind)) {
+      state.gateway = { status: 'unavailable', reason: error.message.replace(/\.$/, '') };
+      renderGateway();
+      return respondOffline(q, pending, error.message);
     }
-    const local = localReportAnswer(doc, q.intent, q.lang, q.test);
-    const allowlisted = q.intent !== 'not_listed' && q.intent !== 'unknown';
-    if (!allowlisted || !gatewayFor('sample')) {
-      const reason = allowlisted && gateway.enabled && state.gateway.status !== 'off' ? (state.gateway.status === 'guideOnly' ? 'DeepSeek report answers are not connected yet.' : 'DeepSeek is unavailable.') : null;
-      replace(pending, { pending: false, text: local.text, citations: local.citations, label: 'device', note: reason ? t.fallbackNote(reason) : undefined, retry: reason ? { kind: 'sample', q } : undefined });
-      return;
-    }
-    await checkGateway();
+    replace(pending, { pending: false, text: error.message, label: 'error', lang: q.lang, retry: { text: user.text } });
+    return null;
+  }
+
+  async function converse(q, pending, user, hasDocument) {
+    user.channel = 'assistant';
     try {
       answerAbort = new AbortController();
-      if (state.gateway.status !== 'ready') throw new GatewayFailure('unavailable', state.gateway.status === 'guideOnly' ? 'DeepSeek report answers are not connected yet.' : gatewayFailureText.unavailable);
-      const data = await gateway.sampleAnswer(config.sample.id, q.intent, q.lang, answerAbort.signal);
-      const checked = checkedGatewayAnswer(data, doc, config, q.intent);
-      if (!checked) {
-        replace(pending, { pending: false, text: local.text, citations: local.citations, label: 'device', note: t.mismatch, retry: { kind: 'sample', q } });
+      const r = await gateway.assistant({ message: q.text, history: turns('assistant', user), lang: q.lang, hasDocument }, answerAbort.signal);
+      const label = r.fixed || r.emergency || r.medical ? undefined : { deepseek: 'deepseek', cache: 'saved', local: 'guide' }[r.source];
+      replace(pending, {
+        pending: false, channel: 'assistant', text: r.message, lang: isArabicText(r.message) ? 'ar' : 'en',
+        label, alert: r.emergency, note: r.note ?? undefined, targets: r.targets
+      });
+    } catch (error) {
+      return failed(error, q, pending, user);
+    }
+  }
+
+  async function summarizeDocument(q, pending, user, doc) {
+    user.channel = 'document';
+    const t = TEXT[q.lang];
+    try {
+      answerAbort = new AbortController();
+      const s = await gateway.summarize({ text: doc.text, lang: q.lang, complete: true }, answerAbort.signal);
+      if (!s.readable) return respondOffline(q, pending);
+      replace(pending, {
+        pending: false, channel: 'document', lang: q.lang, label: 'deepseek',
+        text: [s.overview, ...s.points.map(p => `• ${p}`)].join('\n'),
+        quotes: s.quotes, note: s.complete ? undefined : t.partial, details: t.madeDocument, disclaimer: true
+      });
+    } catch (error) {
+      return failed(error, q, pending, user);
+    }
+  }
+
+  async function askDocument(q, pending, user, doc) {
+    user.channel = 'document';
+    const t = TEXT[q.lang];
+    try {
+      answerAbort = new AbortController();
+      const a = await gateway.ask({ text: doc.text, question: q.text, history: turns('document', user) }, answerAbort.signal);
+      const lang = isArabicText(a.answer) ? 'ar' : 'en';
+      if (a.refusal || a.emergency) {
+        replace(pending, { pending: false, channel: 'document', lang, text: a.answer, alert: a.emergency, note: a.note ?? undefined, actions: a.actions });
         return;
       }
-      replace(pending, { pending: false, text: checked.text, citations: checked.citations, label: checked.saved ? 'saved' : 'deepseek', note: undefined, retry: undefined });
+      replace(pending, {
+        pending: false, channel: 'document', lang, label: 'deepseek', text: a.answer, quotes: a.quotes,
+        citations: a.quotes.length ? quotePages(doc, a.quotes) : undefined,
+        note: a.note ?? undefined, actions: a.actions, details: t.madeDocument, disclaimer: a.supported
+      });
     } catch (error) {
-      if (error.kind === 'cancelled') return;
-      replace(pending, { pending: false, text: local.text, citations: local.citations, label: 'device', note: t.fallbackNote(error.message), retry: { kind: 'sample', q } });
+      return failed(error, q, pending, user);
     }
   }
 
   async function answerGuide(q, pending) {
     const t = TEXT[q.lang];
-    const actions = q.action ? [q.action] : [];
-    const saved = q.action ? NAV_TEXT[q.action][q.lang === 'ar' ? 1 : 0] : null;
-    if (!gatewayFor('guide')) {
-      replace(pending, saved
-        ? { pending: false, text: saved, label: 'guide', actions }
-        : { pending: false, text: t.guideDown, label: 'guide', retry: { kind: 'guide', q } });
-      return;
-    }
-    await checkGateway();
     try {
       answerAbort = new AbortController();
-      if (!['ready', 'guideOnly'].includes(state.gateway.status)) throw new GatewayFailure('unavailable', gatewayFailureText.unavailable);
       const data = await gateway.careGuide(q.topic, q.lang, answerAbort.signal);
       if (typeof data.answer !== 'string' || !data.answer.trim() || /https?:\/\/|www\./i.test(data.answer) || !['deepseek', 'cache'].includes(data.source)) {
         throw new GatewayFailure('invalid', gatewayFailureText.invalid);
       }
-      replace(pending, { pending: false, text: data.answer.trim(), label: data.source === 'cache' ? 'saved' : 'deepseek', actions, note: undefined, retry: undefined });
+      replace(pending, { pending: false, text: data.answer.trim(), label: data.source === 'cache' ? 'saved' : 'deepseek', lang: q.lang });
     } catch (error) {
       if (error.kind === 'cancelled') return;
-      replace(pending, saved
-        ? { pending: false, text: saved, label: 'guide', actions, note: t.guideNote(error.message), retry: { kind: 'guide', q } }
-        : { pending: false, text: t.guideDown, label: 'guide', note: error.message, retry: { kind: 'guide', q } });
+      replace(pending, { pending: false, text: t.guideDown, label: 'error', note: error.message, lang: q.lang, retry: { text: q.text } });
     }
   }
 
-  async function respond(q, pending) {
+  /** Without MyHealth AI: the on-device reading of the PDF and the saved MyHealth guide. */
+  async function respondOffline(q, pending, reason) {
     const t = TEXT[q.lang];
     const ar = q.lang === 'ar';
-    const done = next => replace(pending, { pending: false, ...next });
+    const note = reason ? t.offlineNote(reason) : undefined;
+    const done = next => replace(pending, { pending: false, lang: q.lang, note, ...next });
     switch (q.kind) {
-      case 'emergency': return done({ text: t.emergency, label: 'guide', alert: true });
-      case 'privacy': return done({ text: t.privacy, label: 'guide' });
-      case 'medical': return done({ text: q.medicine ? t.medicine : t.medical, label: 'guide', actions: ['book_appointment'] });
-      case 'report': return answerReport(q, pending);
-      case 'definition': return answerGuide({ ...q, action: null }, pending);
+      case 'medical': return done({ text: t.medical, actions: ['open_messages', 'book_appointment'], note: undefined });
+      case 'report': {
+        let doc;
+        try { doc = await loadDocument(); } catch (error) {
+          if (error.cancelled) return;
+          return done({ text: t.docError, label: 'guide' });
+        }
+        const local = localReportAnswer(doc, q.intent, q.lang, q.test);
+        return done({ text: local.text, citations: local.citations, label: 'device', retry: reason ? { text: q.text } : undefined });
+      }
       case 'guide':
-        if (q.direct) return done({ text: NAV_TEXT[q.action][ar ? 1 : 0], label: 'guide', actions: [q.action] });
-        return answerGuide(q, pending);
+      case 'definition':
+        if (q.action) return done({ text: NAV_TEXT[q.action][ar ? 1 : 0], label: 'guide', actions: [q.action] });
+        return done({ text: t.guideDown, label: 'error', retry: { text: q.text } });
       case 'navigate': return done({ text: q.actions.map(a => NAV_TEXT[a][ar ? 1 : 0]).join(' '), label: 'guide', actions: q.actions });
-      case 'smalltalk': return done({ text: t.smalltalk, label: 'guide' });
       default: return done({ text: t.fallback, label: 'guide' });
     }
   }
 
+  async function respond(user, pending) {
+    const session = state.session;
+    const text = user.text;
+    const lang = isArabicText(text) ? 'ar' : 'en';
+    const t = TEXT[lang];
+    // As in the app: emergencies, the privacy question and a plain "open X" are answered at once.
+    if (isEmergencyStatement(text)) return replace(pending, { pending: false, lang, text: t.emergency, alert: true });
+    if (PRIVACY.test(text)) return replace(pending, { pending: false, lang, text: t.privacy, label: 'guide' });
+    let doc = state.doc.status === 'ready' ? state.doc.data : null;
+    let q = { ...classifyQuestion(text, doc), text };
+    if (q.kind === 'guide' && q.direct) {
+      return replace(pending, { pending: false, lang, text: NAV_TEXT[q.action][lang === 'ar' ? 1 : 0], actions: [q.action] });
+    }
+    if (!doc) {
+      // Asked while the PDF is still being read: wait for it, then decide.
+      try { doc = await loadDocument(); } catch { doc = null; }
+      if (session !== state.session) return;
+      q = { ...classifyQuestion(text, doc), text };
+    }
+    if (gateway.enabled && state.gateway.status !== 'ready') await checkGateway();
+    if (session !== state.session) return;
+    if (state.gateway.status !== 'ready') {
+      const reason = gateway.enabled ? (state.gateway.reason ? `${state.gateway.reason.replace(/\.$/, '')}.` : t.guideDown) : null;
+      return respondOffline(q, pending, reason);
+    }
+    if (q.kind === 'definition') return answerGuide(q, pending);
+    // Questions about what the attached report says go to the document lookup;
+    // the gateway applies the app's medical rules to them.
+    const intent = doc ? reportIntent(text, doc)?.intent : null;
+    if (doc && state.gateway.documents && intent === 'summary') return summarizeDocument(q, pending, user, doc);
+    if (doc && state.gateway.documents && intent) return askDocument(q, pending, user, doc);
+    return converse(q, pending, user, Boolean(doc));
+  }
+
   async function ask(raw) {
-    const text = raw.trim().slice(0, 500);
+    const text = raw.trim().slice(0, 1000);
     if (!text || state.busy) return false;
     const session = state.session;
-    add({ role: 'user', text, lang: /[؀-ۿ]/.test(text) ? 'ar' : 'en' });
-    const parsed = state.doc.status === 'ready' ? state.doc.data : null;
-    let q = classifyQuestion(text, parsed);
+    const lang = isArabicText(text) ? 'ar' : 'en';
+    const user = add({ role: 'user', text, lang });
     state.busy = true;
-    const pending = add({ role: 'assistant', text: q.lang === 'ar' ? 'جارٍ الإجابة…' : 'Answering…', pending: true, lang: q.lang });
-    announce(q.lang === 'ar' ? 'جارٍ الإجابة.' : 'MyHealth AI is answering.');
+    const pending = add({ role: 'assistant', text: TEXT[lang].answering, pending: true, lang });
+    announce(lang === 'ar' ? 'جارٍ الإجابة.' : 'MyHealth AI is answering.');
     try {
-      // Asked while the PDF is still being read: wait for it, then decide.
-      if (!parsed && ['report', 'fallback'].includes(q.kind)) {
-        try {
-          q = classifyQuestion(text, await loadDocument());
-        } catch {
-          // The PDF could not be read: a report-like question gets the readable error.
-          if (/report|pdf|result|sample|summar|test|تقرير|نتيج|عينة|لخص/i.test(text)) q = { ...q, kind: 'report', intent: 'unknown' };
-        }
-        if (session !== state.session) return true;
-      }
-      await respond(q, pending);
+      await respond(user, pending);
     } finally {
       if (session === state.session) {
         state.busy = false;
@@ -873,15 +1073,22 @@ function initPatientChat(root, config) {
 
   async function retry(message) {
     if (state.busy || !message.retry) return;
-    const { q } = message.retry;
-    if (['unavailable'].includes(state.gateway.status)) state.gateway = { status: 'idle' };
+    const index = state.messages.indexOf(message);
+    const user = [...state.messages.slice(0, index)].reverse().find(m => m.role === 'user' && m.text === message.retry.text);
+    if (!user) return;
+    if (state.gateway.status === 'unavailable') state.gateway = { status: 'idle' };
     state.busy = true;
-    replace(message, { pending: true, text: q.lang === 'ar' ? 'جارٍ الإجابة…' : 'Answering…', note: undefined, retry: undefined, citations: undefined, actions: undefined, label: undefined });
-    try { await respond(q, message); } finally { state.busy = false; renderMessages(); }
+    const lang = isArabicText(user.text) ? 'ar' : 'en';
+    for (const key of ['note', 'retry', 'citations', 'actions', 'targets', 'quotes', 'label', 'details', 'disclaimer', 'alert', 'channel']) delete message[key];
+    replace(message, { pending: true, text: TEXT[lang].answering, lang });
+    const session = state.session;
+    try { await respond(user, message); } finally {
+      if (session === state.session) { state.busy = false; renderMessages(); }
+    }
   }
 
   // --- Open, minimise, close, reset ---
-  function welcome() { add({ role: 'assistant', text: TEXT.en.welcome, label: 'guide', lang: 'en' }); }
+  function welcome() { add({ role: 'assistant', text: TEXT.en.welcome, lang: 'en', greeting: true }); }
   function syncMode() {
     const modal = state.open && phone.matches;
     if (modal) shell.setAttribute('role', 'dialog'); else shell.removeAttribute('role');
@@ -930,7 +1137,7 @@ function initPatientChat(root, config) {
     state.busy = false;
     state.messages = [];
   }
-  /** Close ends the session: the conversation and the active sample are cleared. */
+  /** Close ends the session: the conversation and the attached sample are cleared. */
   function close() {
     endSession();
     state.doc = { status: 'idle' };
@@ -939,7 +1146,7 @@ function initPatientChat(root, config) {
     (lastFocus && document.contains(lastFocus) ? lastFocus : openers[0])?.focus();
     announce('AI chat closed.');
   }
-  /** Reset clears the conversation and keeps the same sample active (no re-download). */
+  /** Reset clears the conversation and keeps the same sample attached (no re-download). */
   function reset() {
     const keep = state.doc.status === 'ready' ? state.doc : { status: 'idle' };
     endSession();
@@ -949,7 +1156,7 @@ function initPatientChat(root, config) {
     if (keep.status !== 'ready') loadDocument().catch(() => {});
     input.value = '';
     input.focus();
-    announce('Conversation cleared. The sample report is active.');
+    announce('Conversation cleared. The sample report is still attached.');
   }
 
   // --- Events ---
@@ -975,7 +1182,7 @@ function initPatientChat(root, config) {
   section.addEventListener('keydown', event => {
     if (event.key === 'Escape') { event.preventDefault(); close(); return; }
     if (event.key !== 'Tab' || !(state.open && phone.matches)) return;
-    const focusable = [...section.querySelectorAll('a[href], button:not([disabled]), textarea, [tabindex="0"]')].filter(el => el.offsetParent !== null);
+    const focusable = [...section.querySelectorAll('a[href], button:not([disabled]), textarea, summary, [tabindex="0"]')].filter(el => el.offsetParent !== null);
     if (!focusable.length) return;
     const first = focusable[0], last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }

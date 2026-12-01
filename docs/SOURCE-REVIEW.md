@@ -26,11 +26,11 @@ The report supplies the deeper architecture and workflow review. The website doe
 ## Assets
 
 - assets/logo.png: existing official myhealth brand asset from the project.
-- assets/home.png, records.png, booking.png: existing real application screenshots from the repository, showing synthetic data.
+- assets/home.png, records.png, booking.png and patient-preview-*.png: real patient screens (Home, Records, Find a Doctor, Book Appointment) captured on 1 December 2026 from the hosted demo app (https://meftah7.github.io/myhealthcare_v2/, Patient demo account, light theme, 390 × 1500), showing synthetic data.
 - assets/doctor.png: user's doctor-red-ghutra-transparent.png, preserved.
 - assets/ai-guide.png: user's ai-mascot/myhealth-ai-transparent.png, preserved.
 - assets/ai-peek.png: user's ai-mascot/myhealth-chatbot-peek-right.png, preserved.
-- assets/staff.png and admin.png: real desktop screenshots from `preview/workforce-doctor-1440-light.png` and `preview/app-admin-1366-en.png` at the inspected GitHub revision. Desktop views were selected for the wide care-team and administrator showcase panels.
+- assets/staff.png and admin.png: real desktop home screens of the Doctor (1440 × 1000) and Admin (1366 × 900) demo accounts, captured on 1 December 2026 from the hosted demo app in the light theme. Desktop views were selected for the wide care-team and administrator showcase panels.
 
 No fake testimonials, customer counts, or clinical performance claims were introduced. The doctor and AI mascot are illustrations. The separate team illustration represents Mohammed, Ali, and Sayed in that left-to-right order. Their software roles are stated explicitly on their profiles.
 

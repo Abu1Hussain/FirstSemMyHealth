@@ -67,11 +67,12 @@ The site is published by GitHub Pages at https://myhealthbh.online on every push
 
 ### How the chat works
 
-- The chat opens the bundled **fictional** sample, `dist/assets/samples/myhealth-sample-lab-report.pdf`, and reads it in the browser with pdf.js 4.10.38 (`dist/vendor/pdfjs-4.10.38/`, the version the Flutter app uses). **View sample PDF** opens the same file. Reset clears the conversation and keeps the sample active; Close ends the session.
-- The PDF is the source of truth. Answers show the page they come from. Nothing about the report is written in the page source.
-- Report questions (summary, results, a named test, date, sample ID, report note) and MyHealth help topics go to the [MyHealth AI gateway](https://github.com/Meftah7/myhealthcare_v2/tree/main/services/report_ai). The browser sends only `{sampleId, intent, lang}` or `{topic, lang}`. Typed words, the PDF and the conversation never leave the browser.
-- A gateway answer is shown only if it describes the same PDF (SHA-256) with the same printed values and pages. Otherwise the chat answers from its own reading of the PDF and labels it **Read on this device**. Labels: **DeepSeek**, **DeepSeek · saved answer**, **Read on this device**, **MyHealth guide**.
-- Medical questions get the app's fixed reply and a **Book an Appointment** button; emergencies get the app's emergency message. Action buttons open verified Flutter routes (for example `#/patient/book`) in the demo app; after choosing the Patient demo, sign-in continues to that screen.
+- MyHealth AI on the website works like the app's Care Navigator for a patient with a document attached, using the same [MyHealth AI gateway](https://github.com/Meftah7/myhealthcare_v2/tree/main/services/report_ai) endpoints as the app. The attached document is the bundled **fictional** sample, `dist/assets/samples/myhealth-sample-lab-report.pdf`, read in the browser with pdf.js 4.10.38 (`dist/vendor/pdfjs-4.10.38/`, the version the Flutter app uses). **View sample PDF** opens the same file. Reset clears the conversation and keeps the sample attached; Close ends the session.
+- **Open conversation** (`POST /v1/assistant`, role `patient`): greetings and small talk, how to do things in MyHealth, follow-ups such as "can I cancel it there?". Replies carry the app's page buttons (for example **Find a doctor**, **Open Medications**), which open the matching route in the demo app.
+- **The attached report**: "Summarize this report" goes to `/v1/assistant/document/summarize`; questions about what the report says go to `/v1/assistant/document/ask`. Answers quote the document and show the PDF page. The gateway removes names, IDs, phone numbers, emails and similar details before DeepSeek sees the text.
+- **What is sent**: the visitor's message, the recent conversation and, for report questions, the sample's text. The PDF file itself is never sent. The chat footer and the answer to "what do you send to DeepSeek?" say this.
+- **Same rules as the app**: emergencies get the emergency message at once; medical questions (symptoms, medicines, "is my result normal?") get the app's fixed refusal with **Message my doctor** and **Book an appointment**; unrelated requests get the app's out-of-scope reply. The gateway applies these rules, so the website and the app answer the same way.
+- Labels match the app: **DeepSeek**, **Saved general explanation**, and — when the gateway cannot be reached — **Read on this device · not AI** (answers from the browser's own reading of the PDF) or **On-device guide · not AI**. Fixed replies, emergencies and refusals carry no label.
 - The chat needs the published site (https or localhost). `START-HERE.html` links to it instead.
 
 ### Configuration
@@ -82,7 +83,7 @@ The site is published by GitHub Pages at https://myhealthbh.online on every push
 | `REPORT_AI_CLIENT_TOKEN` | This website's public installation token. It ships in the browser bundle by design and identifies the website build, not a visitor. |
 | `REPORT_AI_MODE` | Optional: `offline` builds a chat that only reads on the device. |
 
-On Render, `REPORT_AI_ORIGINS` must include `https://myhealthbh.online` and `REPORT_AI_CLIENT_TOKENS` must include the website token. `DEEPSEEK_API_KEY` stays on Render only. Each deploy runs `node gateway-check.cjs --smoke`: it fails when the token or origin is rejected, or when the gateway's fixture was made from a different PDF, and it warns when the gateway is unavailable.
+On Render, `REPORT_AI_ORIGINS` must include `https://myhealthbh.online` and `REPORT_AI_CLIENT_TOKENS` must include the website token. `DEEPSEEK_API_KEY` stays on Render only. Each deploy runs `node gateway-check.cjs --smoke`: it fails when the token or origin is rejected or the assistant reply has the wrong shape, checks one live MyHealth AI reply and one document answer, and warns when the gateway is unavailable.
 
 Local test against a local gateway: `REPORT_AI_ORIGIN=http://127.0.0.1:8790 REPORT_AI_CLIENT_TOKEN=<token> REPORT_AI_ALLOW_LOOPBACK=1 node build.cjs`, then `PORT=5174 node preview.cjs`. Rebuild with plain `node build.cjs` before committing so no token is stored in Git.
 

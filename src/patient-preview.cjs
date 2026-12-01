@@ -1,8 +1,8 @@
 const { arrow, config, esc } = require('./components.cjs');
 
 const screens = [
-  ['home', 'Home', 'The MyHealth patient home screen with an appointment card, report tools, and services'],
-  ['appointments', 'Appointments', 'The MyHealth patient appointments screen'],
+  ['home', 'Home', 'The MyHealth patient home screen with report tools, services, and quick access'],
+  ['appointments', 'Appointments', 'The MyHealth Book Appointment screen with appointment history, clinic, and doctor choices'],
   ['records', 'Health records', 'The MyHealth patient health records screen']
 ];
 
@@ -14,7 +14,7 @@ const icons = {
   pdf: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 14h6M9 17h4"/>'),
   send: svg('<path d="M4 12 20 4l-6 16-3-7z"/>')
 };
-const suggestions = ['Summarize this report', 'What is the hemoglobin result?', 'How do I book an appointment?'];
+const suggestions = ['Summarize this report', 'What is the report date?', 'How do I book an appointment?'];
 const sample = config.sampleReport;
 
 const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="mh-chat-title" hidden>
@@ -31,7 +31,7 @@ const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="
         <div class="mh-doc">
           <span class="mh-doc-icon">${icons.pdf}</span>
           <div class="mh-doc-text">
-            <span class="mh-doc-label">Selected report</span>
+            <span class="mh-doc-label">Attached document</span>
             <strong data-doc-title>${esc(sample.file)}</strong>
             <span class="mh-doc-state" data-doc-state></span>
           </div>
@@ -45,11 +45,11 @@ const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="
           ${suggestions.map(q => `<button type="button" data-question="${esc(q)}">${esc(q)}</button>`).join('')}
         </div>
         <form class="mh-form" data-chat-form>
-          <label class="sr-only" for="mh-input">Ask about the sample report or MyHealth</label>
-          <textarea id="mh-input" rows="1" maxlength="500" enterkeyhint="send" autocomplete="off" placeholder="Ask about the sample report…"></textarea>
+          <label class="sr-only" for="mh-input">Message MyHealth AI about the sample report or the app</label>
+          <textarea id="mh-input" rows="1" maxlength="1000" enterkeyhint="send" autocomplete="off" placeholder="Ask MyHealth AI…"></textarea>
           <button type="submit" class="mh-send" data-chat-send>${icons.send}<span>Send</span></button>
         </form>
-        <p class="mh-foot">Fictional sample · Not medical advice · Your typed words stay in this browser.</p>
+        <p class="mh-foot">Fictional sample · Not medical advice · Messages are answered by MyHealth AI (DeepSeek); names and IDs are removed first.</p>
         <p class="sr-only" role="status" aria-live="polite" data-chat-announce></p>
       </div>
     </section>`;
