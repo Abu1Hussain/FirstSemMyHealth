@@ -1,6 +1,6 @@
 (() => {
 'use strict';
-const patientAiConfig = {"gateway":"","token":"","appBase":"https://meftah7.github.io/myhealthcare_v2/","demoDocuments":{"dir":"assets/samples/verified","list":[{"file":"demo-sick-leave.pdf","label":"Sick leave"},{"file":"demo-lab-mixed.pdf","label":"Lab results"},{"file":"demo-lab-normal.pdf","label":"Normal lab results"},{"file":"demo-lab-urgent.pdf","label":"Urgent lab result"},{"file":"demo-prescription.pdf","label":"Prescription"},{"file":"demo-finance.pdf","label":"Payment statement"},{"file":"demo-imaging.pdf","label":"Imaging report"},{"file":"demo-referral.pdf","label":"Referral"},{"file":"demo-visit-summary.pdf","label":"Visit summary"},{"file":"demo-visit-report.pdf","label":"Visit report"},{"file":"demo-fitness.pdf","label":"Fitness certificate"},{"file":"demo-attendance.pdf","label":"Attendance"},{"file":"demo-sick-leave-ar.pdf","label":"Sick leave (Arabic)"},{"file":"demo-child-sick-leave.pdf","label":"Child's sick leave (family)"}]},"pdfjs":"vendor/pdfjs-4.10.38/pdf.min.js","pdfWorker":"vendor/pdfjs-4.10.38/pdf.worker.min.js"};
+const patientAiConfig = {"gateway":"","token":"","appBase":"https://meftah7.github.io/myhealthcare_v2/","demoDocuments":{"dir":"assets/samples/verified","list":[{"file":"demo-sick-leave.pdf","label":"Sick leave"},{"file":"demo-lab-mixed.pdf","label":"Lab results"},{"file":"demo-lab-normal.pdf","label":"Normal lab results"},{"file":"demo-lab-urgent.pdf","label":"Urgent lab result"},{"file":"demo-prescription.pdf","label":"Prescription"},{"file":"demo-finance.pdf","label":"Payment statement"},{"file":"demo-imaging.pdf","label":"Imaging report"},{"file":"demo-referral.pdf","label":"Referral"},{"file":"demo-visit-summary.pdf","label":"Visit summary"},{"file":"demo-visit-report.pdf","label":"Visit report"},{"file":"demo-fitness.pdf","label":"Fitness certificate"},{"file":"demo-attendance.pdf","label":"Attendance"},{"file":"demo-sick-leave-ar.pdf","label":"Sick leave (Arabic)"},{"file":"demo-lab-mixed-ar.pdf","label":"Lab results (Arabic)"},{"file":"demo-child-sick-leave.pdf","label":"Child's sick leave (family)"}]},"pdfjs":"vendor/pdfjs-4.10.38/pdf.min.js","pdfWorker":"vendor/pdfjs-4.10.38/pdf.worker.min.js"};
 // MyHealth AI gateway client for the public website chat.
 //
 // The same requests the MyHealth app's Care Navigator makes
@@ -166,7 +166,7 @@ function createGatewayClient(config) {
         document: {
           type: String(d.type ?? ''), name: { en: str(d.name?.en, 120) ?? 'MyHealth document', ar: str(d.name?.ar, 120) ?? 'مستند ماي هيلث' },
           issued: { en: str(d.issued?.en, 40), ar: str(d.issued?.ar, 40) }, access: d.access === 'family' ? 'family' : 'self',
-          relationship: str(d.relationship, 40), healthRelated: d.health_related === true
+          relationship: str(d.relationship, 40), healthRelated: d.health_related === true, language: d.language === 'ar' ? 'ar' : 'en'
         },
         evidence: stringList(data.evidence).slice(0, 40)
       };
@@ -1170,7 +1170,10 @@ function initPatientChat(root, config) {
     activate(doc);
     a.status = 'explaining';
     renderAttachment();
-    const user = add({ role: 'user', text: `📎 ${v.document.name.en}`, lang: 'en', isDocument: true, docKey: doc.key, channel: 'document' });
+    // An Arabic document is explained in Arabic, and the conversation continues in Arabic.
+    if (doc.card.language === 'ar') state.lang = 'ar';
+    const arabic = doc.card.language === 'ar';
+    const user = add({ role: 'user', text: `📎 ${arabic ? v.document.name.ar : v.document.name.en}`, lang: arabic ? 'ar' : 'en', isDocument: true, docKey: doc.key, channel: 'document' });
     await run(user, (u, pending) => explainDoc(u, pending, doc, { lang: state.lang, evidence: true }));
     if (state.attachment === a) { state.attachment = null; renderAttachment(); }
   }

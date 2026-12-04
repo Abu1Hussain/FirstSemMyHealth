@@ -163,7 +163,7 @@ function createGatewayClient(config) {
         document: {
           type: String(d.type ?? ''), name: { en: str(d.name?.en, 120) ?? 'MyHealth document', ar: str(d.name?.ar, 120) ?? 'مستند ماي هيلث' },
           issued: { en: str(d.issued?.en, 40), ar: str(d.issued?.ar, 40) }, access: d.access === 'family' ? 'family' : 'self',
-          relationship: str(d.relationship, 40), healthRelated: d.health_related === true
+          relationship: str(d.relationship, 40), healthRelated: d.health_related === true, language: d.language === 'ar' ? 'ar' : 'en'
         },
         evidence: stringList(data.evidence).slice(0, 40)
       };

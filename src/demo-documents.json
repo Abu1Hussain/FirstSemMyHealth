@@ -2,71 +2,76 @@
  {
   "file": "demo-sick-leave.pdf",
   "label": "Sick leave",
-  "sha256": "03d19d440731d393eb761a32e9bea794690432c1a7e9fdd0defafd4643937c88"
+  "sha256": "dc860faa60475a394e4bc900df126905be7fdbf8ce167ac50a6462edbf6b7437"
  },
  {
   "file": "demo-lab-mixed.pdf",
   "label": "Lab results",
-  "sha256": "d66cdadc8a8bee3a8d3caf88bc4632ac99fda61da608ea50f20435671a8f06d7"
+  "sha256": "d8a2fd5c36953d860ceb6a9871c3f1ac3f81ea96144b712bbf9868dd21126347"
  },
  {
   "file": "demo-lab-normal.pdf",
   "label": "Normal lab results",
-  "sha256": "b93a89d040c56cb02039f90a31abe788f463080afa630e2e834ca9df031c5c1e"
+  "sha256": "d8046d9d22dae361fc4d7b6828baa02c6b184b31d5dbcd055fbf29ad3f7bde70"
  },
  {
   "file": "demo-lab-urgent.pdf",
   "label": "Urgent lab result",
-  "sha256": "3eb727e00051eb569d58aafb031f8cb610cc35281e45450cb735e94ce905c0b7"
+  "sha256": "8a673868b65ed6abe727d84233be9f91c5411792a5424503546bf03d60a42e72"
  },
  {
   "file": "demo-prescription.pdf",
   "label": "Prescription",
-  "sha256": "47a47631e9237fe956c5419285df8e9ddc42c4f802d1753ebb3b09297ded2b26"
+  "sha256": "59014ff2ea60b3c6123e45d4ef28c036001b6c7c0aee81417e4ad51cd45b8fc7"
  },
  {
   "file": "demo-finance.pdf",
   "label": "Payment statement",
-  "sha256": "a7bb4124aa62450a0ffdc2f7f27e57e7f404c5e151f60074db645a72cbe8b34b"
+  "sha256": "8513acdd9daadd8da423901b0ce5a5896ebee5d6638293360a36cfc331cd3812"
  },
  {
   "file": "demo-imaging.pdf",
   "label": "Imaging report",
-  "sha256": "dc0504824ab2822ef79b2996abc6208365596099027ade3c5695f284b3ac7150"
+  "sha256": "a9b1f8357d3efb4bc3b2c62b5013bcbf8e2c7ffe6d08f48f9cde747977721af8"
  },
  {
   "file": "demo-referral.pdf",
   "label": "Referral",
-  "sha256": "a0fa392a9affbcb939b2a2c5cb921f7aaf985aa8febe7ca20dcc8da73a73a5ea"
+  "sha256": "248c3a5e98c77f911468662837c726685e6aa76aeb5e9d814bc89e94ad3f3f92"
  },
  {
   "file": "demo-visit-summary.pdf",
   "label": "Visit summary",
-  "sha256": "46d2e01f9e15642a8ef62b76d2ad67470f79bb3490dfeb15f99794919040780b"
+  "sha256": "4e30e31142edd5012a23783bc89ecbb148cfd242adb2c32ed0d76b11af349efb"
  },
  {
   "file": "demo-visit-report.pdf",
   "label": "Visit report",
-  "sha256": "cab166cfee7bed15f6aa320cc36b4ec1164f8bf81a0715ae4ba8d42b6684bad1"
+  "sha256": "a04e5c8a200c047f8aab29463addf2cb884cc8c8122c503b8ffcbec7c42fde22"
  },
  {
   "file": "demo-fitness.pdf",
   "label": "Fitness certificate",
-  "sha256": "b75b926bdbc6da43392deedf04eaaee157c1600b04a71b3bf049b4f74d94b147"
+  "sha256": "78443253026fff87236c7a8fc3533b912d76862c4b0ede2d588952abcd3c8f85"
  },
  {
   "file": "demo-attendance.pdf",
   "label": "Attendance",
-  "sha256": "c2057b47f77b795878641045d859999e6b028fef5c75f54b012a5e2c1d95aced"
+  "sha256": "f494f8e77c981406060a25b1119fa7f06dc45f4df8b79b5a15da11423de9e3d1"
  },
  {
   "file": "demo-sick-leave-ar.pdf",
   "label": "Sick leave (Arabic)",
-  "sha256": "c93a36366833e7bf7ce5fce921eb0cc7d827bd4131be1ed603ac4d69bd82f8fa"
+  "sha256": "7afb8af9ff8cd69ac0868807e5820b9885b1790b0ffe93499baef6c69d4c218a"
+ },
+ {
+  "file": "demo-lab-mixed-ar.pdf",
+  "label": "Lab results (Arabic)",
+  "sha256": "b2c05fcd16bbe23c04cca61b95961c75327a95ac110381cf92f1ae65a4ad3712"
  },
  {
   "file": "demo-child-sick-leave.pdf",
   "label": "Child's sick leave (family)",
-  "sha256": "8d94c34731bc60b14c9bb1e4727eb1f7985b3f7d5f39f2ba841dc04d1215a0c8"
+  "sha256": "d0d66da8455f4b32d6366fb790853e86de3e4faadd3cf762518d54d36e267a47"
  }
 ]

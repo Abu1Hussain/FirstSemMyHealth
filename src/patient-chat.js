@@ -522,7 +522,10 @@ function initPatientChat(root, config) {
     activate(doc);
     a.status = 'explaining';
     renderAttachment();
-    const user = add({ role: 'user', text: `📎 ${v.document.name.en}`, lang: 'en', isDocument: true, docKey: doc.key, channel: 'document' });
+    // An Arabic document is explained in Arabic, and the conversation continues in Arabic.
+    if (doc.card.language === 'ar') state.lang = 'ar';
+    const arabic = doc.card.language === 'ar';
+    const user = add({ role: 'user', text: `📎 ${arabic ? v.document.name.ar : v.document.name.en}`, lang: arabic ? 'ar' : 'en', isDocument: true, docKey: doc.key, channel: 'document' });
     await run(user, (u, pending) => explainDoc(u, pending, doc, { lang: state.lang, evidence: true }));
     if (state.attachment === a) { state.attachment = null; renderAttachment(); }
   }
