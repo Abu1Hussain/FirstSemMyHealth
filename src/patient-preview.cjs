@@ -50,12 +50,12 @@ const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="
           </div>
           <p class="mh-attach-status" data-attach-status aria-live="polite"></p>
           <div class="mh-progress" data-attach-progress hidden><span></span></div>
-          <button type="button" class="mh-summarize" data-attach-summarize hidden>${icons.summarize}<span>Explain</span></button>
+          <button type="button" class="mh-summarize" data-attach-summarize hidden>${icons.summarize}<span>Summarize</span></button>
         </div>
         <div class="mh-demo" id="mh-demo-list" data-demo-list role="group" aria-label="MyHealth demo documents (fictional)" hidden>
           <p class="mh-demo-note">Fictional documents issued by MyHealth for the demo account. Pick one to see how it is checked and explained.</p>
           <div class="mh-demo-grid">
-            ${demos.list.map(d => `<button type="button" data-demo-file="${esc(d.file)}">${icons.doc}<span>${esc(d.label)}</span></button>`).join('')}
+            ${demos.list.map(d => `<button type="button" data-demo-file="${esc(d.file)}">${esc(d.label)}</button>`).join('')}
           </div>
         </div>
         <div class="mh-suggest" data-chat-suggest role="group" aria-label="Suggestions">

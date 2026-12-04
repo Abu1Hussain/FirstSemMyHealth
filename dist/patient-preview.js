@@ -735,8 +735,7 @@ const TEXT = {
     attach: 'Attach a document',
     demo: 'Try a demo document',
     verified: 'Verified MyHealth document',
-    appNote: 'Opens the MyHealth demo app. Choose the Patient demo to continue.',
-    levels: { documented_normal: 'Recorded as normal', documented_concern: 'Concern recorded', documented_urgent: 'Urgent finding recorded', insufficient_information: 'Not enough information' }
+    appNote: 'Opens the MyHealth demo app. Choose the Patient demo to continue.'
   },
   ar: {
     welcome: 'مرحبًا! اسألني عن طريقة الوصول إلى أي شيء في ماي هيلث، أو أرفق مستندًا صادرًا عن ماي هيلث وسأشرحه لك بكلمات بسيطة.',
@@ -756,8 +755,7 @@ const TEXT = {
     attach: 'إرفاق مستند',
     demo: 'جرّب مستندًا تجريبيًا',
     verified: 'مستند موثّق من ماي هيلث',
-    appNote: 'يفتح تطبيق ماي هيلث التجريبي. اختر حساب المريض التجريبي للمتابعة.',
-    levels: { documented_normal: 'مسجّل كطبيعي', documented_concern: 'توجد ملاحظة مسجّلة', documented_urgent: 'نتيجة عاجلة مسجّلة', insufficient_information: 'لا توجد معلومات كافية' }
+    appNote: 'يفتح تطبيق ماي هيلث التجريبي. اختر حساب المريض التجريبي للمتابعة.'
   }
 };
 
@@ -782,14 +780,8 @@ const CHAT_ICONS = {
   open: CHAT_SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   refresh: CHAT_SVG('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
   pdf: CHAT_SVG('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8 16h1.5a1.5 1.5 0 0 0 0-3H8v5M13 13v5h1a2 2 0 0 0 2-2v-1a2 2 0 0 0-2-2z"/>'),
-  notes: CHAT_SVG('<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>'),
-  shield: CHAT_SVG('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
-  heart: CHAT_SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
-  steps: CHAT_SVG('<path d="M5 12h14M13 6l6 6-6 6"/>'),
-  list: CHAT_SVG('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
-  sun: CHAT_SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
+  notes: CHAT_SVG('<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>')
 };
-const SECTION_ICON = { summary: 'document', important: 'list', health_status: 'heart', concerns: 'error', recovery: 'sun', next_steps: 'steps', follow_up: 'chat' };
 
 /** The icon the app shows on a page button. */
 function targetIcon(id) {
@@ -809,7 +801,6 @@ function targetIcon(id) {
 // emergencies and medical refusals carry no label, as in the app.
 const LABELS = {
   deepseek: [CHAT_ICONS.sparkle, 'DeepSeek', 'DeepSeek'],
-  fixed: [CHAT_ICONS.shield, 'MyHealth wording · not AI', 'صياغة ماي هيلث · ليست ذكاءً اصطناعيًا'],
   saved: [CHAT_ICONS.history, 'Saved general explanation', 'شرح عام محفوظ'],
   guide: [CHAT_ICONS.memory, 'On-device guide · not AI', 'دليل على الجهاز · ليس ذكاءً اصطناعيًا'],
   error: [CHAT_ICONS.error, 'Not answered', 'لم تتم الإجابة']
@@ -877,7 +868,7 @@ function initPatientChat(root, config) {
     const d = state.doc;
     docBar.hidden = !d;
     if (d) {
-      docTitle.textContent = `${TEXT.en.verified}: ${d.card.name.en}`;
+      docTitle.textContent = `Document: ${d.card.name.en}`;
       docView.hidden = !d.viewUrl;
       if (d.viewUrl) docView.href = d.viewUrl;
       docSwitch.hidden = state.docs.length < 2;
@@ -898,14 +889,13 @@ function initPatientChat(root, config) {
     demoChip.hidden = Boolean(a);
     if (!a) return;
     card.classList.toggle('failed', a.status === 'failed');
-    card.classList.toggle('verified', a.status === 'verified');
-    $('.mh-attach-icon').innerHTML = a.status === 'verified' ? CHAT_ICONS.shield : ({ pdf: CHAT_ICONS.pdf, docx: CHAT_ICONS.document, doc: CHAT_ICONS.document, txt: CHAT_ICONS.notes }[a.format] ?? CHAT_ICONS.document);
+    $('.mh-attach-icon').innerHTML = ({ pdf: CHAT_ICONS.pdf, docx: CHAT_ICONS.document, doc: CHAT_ICONS.document, txt: CHAT_ICONS.notes }[a.format] ?? CHAT_ICONS.document);
     $('[data-attach-name]').textContent = a.status === 'verified' ? a.verified.document.name.en : a.name;
     $('[data-attach-meta]').textContent = a.status === 'verified' ? `${a.name} · ${formatFileSize(a.size)}` : `${formatFileSize(a.size)} · ${DOC_TYPES[a.format] ?? '—'}`;
     $('[data-attach-status]').textContent = {
       reading: 'Reading the file on this device…',
       checking: 'Checking with MyHealth that it issued this document…',
-      verified: `${TEXT.en.verified}${a.verified?.document.issued?.en ? ` · issued ${a.verified.document.issued.en}` : ''} — tap Explain when you want`,
+      verified: `${TEXT.en.verified}${a.verified?.document.issued?.en ? ` · issued ${a.verified.document.issued.en}` : ''} — tap Summarize when you want`,
       explaining: 'Explaining your document…',
       failed: a.error
     }[a.status];
@@ -947,39 +937,13 @@ function initPatientChat(root, config) {
     a.append(el('span', 'sr-only', ` (${TEXT[lang].appNote} Opens in a new tab.)`));
     return a;
   }
-  /** One gateway section: heading, status badge, text and item cards. */
-  function sectionNode(s, lang) {
-    const t = TEXT[lang];
-    const box = el('section', `mh-sec mh-sec-${s.type}`);
-    if (s.title) box.append(withIcon('h4', 'mh-sec-title', CHAT_ICONS[SECTION_ICON[s.type]] ?? CHAT_ICONS.document, s.title));
-    if (s.type === 'health_status' && s.level && t.levels[s.level]) {
-      const badge = el('span', 'mh-status', t.levels[s.level]);
-      badge.dataset.level = s.level;
-      box.append(badge);
-    }
-    if (s.content) box.append(el('p', 'mh-sec-text', s.content));
-    if (s.items?.length) {
-      const list = el('ul', s.type === 'concerns' ? 'mh-items mh-concerns' : 'mh-items');
-      for (const i of s.items) {
-        const li = el('li', 'mh-item');
-        if (i.tone) li.dataset.tone = i.tone;
-        if (i.label) li.append(el('span', 'mh-item-label', i.label));
-        if (i.value) li.append(el('strong', 'mh-item-value', i.value));
-        if (i.detail) li.append(el('span', 'mh-item-detail', i.detail));
-        if (i.note) li.append(el('span', 'mh-item-detail', i.note));
-        if (i.flag) li.append(el('span', 'mh-flag', i.flag));
-        // Recorded text keeps its own direction inside an Arabic answer.
-        for (const part of li.children) part.dir = 'auto';
-        list.append(li);
-      }
-      box.append(list);
-    }
-    return box;
-  }
+  // The app's chat bubble (care_navigator_panel.dart _Bubble): source label,
+  // the text, quotes, note, "How this answer was made", the disclaimer, then
+  // the page buttons and Try again.
   function messageNode(m) {
     const lang = m.lang === 'ar' ? 'ar' : 'en';
     const t = TEXT[lang];
-    const node = el('div', `mh-msg ${m.role}${m.alert ? ' alert' : ''}${m.label === 'error' ? ' error' : ''}${m.structured ? ' structured' : ''}${m.unverified ? ' unverified' : ''}`);
+    const node = el('div', `mh-msg ${m.role}${m.alert ? ' alert' : ''}${m.label === 'error' ? ' error' : ''}`);
     node.dataset.id = m.id;
     if (lang === 'ar') { node.dir = 'rtl'; node.lang = 'ar'; }
     node.append(el('span', 'sr-only', m.role === 'user' ? 'You said: ' : 'Care Navigator: '));
@@ -990,21 +954,32 @@ function initPatientChat(root, config) {
       node.append(dots);
       return node;
     }
-    if (m.docName) {
-      const row = el('div', 'mh-badges');
-      row.append(withIcon('span', 'mh-verified', CHAT_ICONS.shield, `${t.verified} · ${m.docName}`));
-      node.append(row);
-    }
     if (m.label) {
       const [icon, en, ar] = LABELS[m.label];
       node.append(withIcon('span', 'mh-source', icon, lang === 'ar' ? ar : en));
     }
-    node.append(el('p', m.structured ? 'mh-lead' : null, m.text));
-    if (m.note) node.append(el('p', 'mh-note', m.note));
-    for (const s of m.sections ?? []) node.append(sectionNode(s, lang));
+    node.append(el('p', null, m.text));
     if (m.quotes?.length) {
+      node.append(el('p', 'mh-small', t.fromDocument));
       for (const q of m.quotes) node.append(el('blockquote', 'mh-quote', q));
     }
+    if (m.note) node.append(el('p', 'mh-note', m.note));
+    if (m.evidence?.length) {
+      const details = el('details', 'mh-details');
+      details.append(el('summary', null, t.fromDocument));
+      for (const line of m.evidence) {
+        const q = el('blockquote', 'mh-quote', line);
+        q.dir = 'auto';
+        details.append(q);
+      }
+      node.append(details);
+    }
+    if (m.details) {
+      const details = el('details', 'mh-details');
+      details.append(el('summary', null, t.howMade), el('p', null, m.details));
+      node.append(details);
+    }
+    if (m.disclaimer) node.append(el('p', 'mh-small', m.disclaimer));
     const buttons = (m.targets ?? []).filter(tg => TARGET_ROUTES[tg.id]).map(tg => appButton(appLink(TARGET_ROUTES[tg.id]), tg.label || APP_ACTIONS[tg.id]?.[lang] || tg.id, targetIcon(tg.id), lang));
     buttons.push(...(m.actions ?? []).filter(id => APP_ACTIONS[id]).map(id => appButton(appLink(APP_ACTIONS[id].route), APP_ACTIONS[id][lang], targetIcon(id), lang)));
     if (m.attachAction) {
@@ -1012,10 +987,6 @@ function initPatientChat(root, config) {
       b.type = 'button';
       b.addEventListener('click', () => fileInput.click());
       buttons.push(b);
-      const d = withIcon('button', 'mh-action secondary', CHAT_ICONS.document, t.demo);
-      d.type = 'button';
-      d.addEventListener('click', () => toggleDemo(true));
-      buttons.push(d);
     }
     if (buttons.length || m.retry) {
       const row = el('div', 'mh-actions');
@@ -1029,21 +1000,6 @@ function initPatientChat(root, config) {
       }
       node.append(row);
     }
-    if (m.evidence?.length) {
-      const details = el('details', 'mh-details mh-evidence');
-      details.append(el('summary', null, t.fromDocument));
-      const lines = el('div', 'mh-evidence-lines');
-      lines.dir = 'auto';
-      for (const line of m.evidence) lines.append(el('p', null, line));
-      details.append(lines);
-      node.append(details);
-    }
-    if (m.details) {
-      const details = el('details', 'mh-details');
-      details.append(el('summary', null, t.howMade), el('p', null, m.details));
-      node.append(details);
-    }
-    if (m.disclaimer) node.append(el('p', 'mh-small', m.disclaimer));
     return node;
   }
   function renderMessages() {
@@ -1122,7 +1078,7 @@ function initPatientChat(root, config) {
         state.attachment = null;
         renderAttachment();
         activate(known);
-        add({ role: 'assistant', lang: 'en', text: `Switched to your ${known.card.name.en.toLowerCase()}. Ask me anything about it.`, docName: known.card.name.en });
+        add({ role: 'assistant', lang: 'en', text: `Switched to your ${known.card.name.en.toLowerCase()}. Ask me anything about it.` });
         return;
       }
       Object.assign(state.attachment, { status: 'checking', sha256, reference, bytes });
@@ -1153,7 +1109,7 @@ function initPatientChat(root, config) {
       }
       Object.assign(state.attachment, { status: 'verified', verified: result });
       renderAttachment();
-      announce(`${result.document.name.en} verified. Tap Explain when you want.`);
+      announce(`${result.document.name.en} verified. Tap Summarize when you want.`);
     } catch (error) {
       if (!current() || error.cancelled) return;
       fail(error instanceof DocumentProblem ? error.message : (error.message || DOC_PROBLEMS.malformed));
@@ -1277,15 +1233,32 @@ function initPatientChat(root, config) {
     }
   }
 
+  /** The gateway's reply as the plain text of one bubble, as the app shows it. */
+  function documentText(r) {
+    const blocks = [r.message];
+    for (const sec of r.sections) {
+      const lines = [];
+      if (sec.title) lines.push(sec.title);
+      if (sec.content) lines.push(sec.content);
+      for (const i of sec.items ?? []) {
+        const main = i.label && i.value ? `${i.label}: ${i.value}` : (i.label || i.value);
+        lines.push(`• ${[main, i.detail, i.note, i.flag].filter(Boolean).join(' · ')}`);
+      }
+      if (lines.length) blocks.push(lines.join('\n'));
+    }
+    return blocks.join('\n\n');
+  }
+
   /** The structured reply for a message bubble. */
   function documentReply(doc, r, { evidence = false } = {}) {
     const t = TEXT[r.lang];
     return {
-      pending: false, channel: 'document', docKey: doc.key, lang: r.lang, structured: true,
-      text: r.message, sections: r.sections, targets: r.targets, quotes: r.quotes,
-      alert: r.emergency || r.level === 'documented_urgent' && evidence,
-      label: r.status === 'emergency' || r.status === 'security_rejection' || r.status === 'medical_refusal' ? undefined : r.source === 'deepseek' ? 'deepseek' : 'fixed',
-      docName: r.status === 'emergency' ? undefined : (r.lang === 'ar' ? doc.card.name.ar : doc.card.name.en),
+      pending: false, channel: 'document', docKey: doc.key, lang: r.lang,
+      text: documentText(r), targets: r.targets, quotes: r.quotes,
+      // As in the app: the risk colour for emergencies and recorded urgent findings only.
+      alert: r.emergency || (r.level === 'documented_urgent' && evidence),
+      // As in the app: fixed replies, emergencies and refusals carry no label.
+      label: r.source === 'deepseek' && r.status === 'success' ? 'deepseek' : undefined,
       disclaimer: ['success', 'navigation'].includes(r.status) ? r.disclaimer ?? undefined : undefined,
       evidence: evidence ? doc.evidence : undefined,
       details: evidence ? t.madeVerified + (r.source === 'deepseek' ? t.madeDeepseek : t.madeFixed) : undefined
