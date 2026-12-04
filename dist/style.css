@@ -87,6 +87,14 @@ html { scroll-padding-top: 76px; }
 .landing-preview-link svg { width: 18px; }
 .landing-hero a:focus-visible { outline-color: var(--teal); }
 .hero-device { position: relative; padding: 0 12px 14px 29px; }
+@media (prefers-reduced-motion: no-preference) {
+  .hero-device {
+    animation: hero-float 4s cubic-bezier(.77, 0, .175, 1) infinite;
+  }
+}
+@keyframes hero-float {
+  50% { transform: translateY(-12px); }
+}
 .app-laptop {
   position: relative; margin: 0;
   padding: clamp(7px, 1.1vw, 14px);
@@ -132,8 +140,6 @@ html { scroll-padding-top: 76px; }
 .about-panel img { float: right; margin-left: 14px; border-radius: 12px; }
 .about-panel h3 { margin-bottom: 8px; }
 .about-panel p { margin: 0; }
-.project-downloads { margin-top: 20px; color: var(--muted); font-size: 14px; }
-.project-downloads > div { display: flex; flex-wrap: wrap; gap: 8px 22px; margin-top: 10px; }
 
 .service-card-grid, .showcase-team-cards {
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 15px;
@@ -167,9 +173,10 @@ html { scroll-padding-top: 76px; }
   border-radius: 50%; background: var(--mint); color: var(--teal-dark);
   font-size: 14px; font-weight: 750; counter-increment: walkthrough; content: counter(walkthrough);
 }
-.how-steps[data-sequenced] li:not([aria-current])::before { background: var(--soft); color: var(--muted); }
-.how-steps[data-sequenced] li:not([aria-current]) h3 { color: var(--muted); }
-.how-steps li[aria-current="step"]::before { background: var(--navy); color: var(--paper); }
+.how-steps[data-sequenced] li:not([data-revealed]) { opacity: .32; }
+.how-steps[data-sequenced] li:not([data-revealed])::before { background: var(--soft); color: var(--muted); }
+.how-steps[data-sequenced] li:not([data-revealed]) h3 { color: var(--muted); }
+.how-steps li[data-revealed]::before { background: var(--navy); color: var(--paper); }
 .how-steps h3 { margin: 0 0 3px; font-size: 17px; }
 .how-steps p { margin: 0; font-size: 14px; }
 .how-content [data-step-toggle] { min-height: 44px; margin-left: 49px; }

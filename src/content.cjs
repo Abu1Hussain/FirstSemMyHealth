@@ -77,13 +77,6 @@ const home = () => `
           <h3>${title}</h3>
           <p>${copy}</p>
         </div>`).join('')}
-      <details class="project-downloads" id="project-details">
-        <summary>Project documents</summary>
-        <div>
-          <a class="text-link" href="downloads/project-proposal.txt" download>Project proposal ${arrow}</a>
-          <a class="text-link" href="downloads/project-report.txt" download>Project report ${arrow}</a>
-        </div>
-      </details>
     </div>
   </section>
   <section class="section soft showcase-section" id="solutions" aria-labelledby="solutions-title">

@@ -5,7 +5,7 @@ const root=__dirname,dist=path.join(root,'dist');
 const title='One place for your health';
 const redirects={
   about: 'about', services: 'solutions', features: 'features',
-  contact: 'contact', demo: 'demo', 'project-details': 'project-details',
+  contact: 'contact', demo: 'demo', 'project-details': 'about',
   ...Object.fromEntries(require('./src/team.cjs').members.map(member => [member.slug, member.slug])),
 };
 const teamStyleMarker='/* Team image hotspots and individual profiles. */';
@@ -50,14 +50,12 @@ for(const [,file] of body.matchAll(/src="(assets\/[^"]+\.(?:png|jpg|webp|svg))"/
   const ext=path.extname(file).slice(1);
   assets[file]=`data:image/${ext==='svg'?'svg+xml':ext};base64,${fs.readFileSync(path.join(dist,file)).toString('base64')}`;
 }
-const downloads={};for(const name of ['project-report.txt','project-proposal.txt'])downloads['downloads/'+name]='data:text/plain;charset=utf-8;base64,'+fs.readFileSync(path.join(dist,'downloads',name)).toString('base64');
 const safeJSON=x=>JSON.stringify(x).replace(/</g,'\\u003c');
-const standaloneScript=`const content=${safeJSON(body)},assets=${safeJSON(assets)},downloads=${safeJSON(downloads)};
+const standaloneScript=`const content=${safeJSON(body)},assets=${safeJSON(assets)};
 document.addEventListener('DOMContentLoaded', () => {
   const website=document.getElementById('website');
   website.innerHTML=content;
   website.querySelectorAll('img').forEach(img=>{if(assets[img.getAttribute('src')])img.src=assets[img.getAttribute('src')]});
-  website.querySelectorAll('a[download]').forEach(link=>{if(downloads[link.getAttribute('href')])link.href=downloads[link.getAttribute('href')]});
   window.MyHealthSite.init(website);
   window.MyHealthPatient.init(website);
   requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());

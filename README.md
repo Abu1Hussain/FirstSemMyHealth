@@ -8,14 +8,14 @@ A one-page showcase with the original doctor and AI characters, app screenshots,
 2. Double-click **START-HERE.html**.
 3. Use the menu to jump to a section.
 
-The standalone file includes the styles, scripts, images, and project downloads. It requires JavaScript. The hosted app, video playback, and online chat require an Internet connection. You can also open `dist/index.html`.
+The standalone file includes the styles, scripts, and images. It requires JavaScript. The hosted app, video playback, and online chat require an Internet connection. You can also open `dist/index.html`.
 
 ## Sections
 
 | Section | Purpose |
 | --- | --- |
 | Home | MyHealth introduction and app screenshot |
-| About | Vision, mission, purpose, name and logo, and downloadable documents |
+| About | Vision, mission, purpose, name and logo |
 | Services | Appointments, records, report explanations, documents, family access, and messages |
 | How it works | A four-step overview of using MyHealth |
 | Explore the Demo | Full app, video walkthrough, and interactive patient preview |

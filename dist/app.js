@@ -80,15 +80,17 @@
     const list = demo.querySelector('.how-steps');
     const items = [...list.children];
     const toggle = demo.querySelector('[data-step-toggle]');
-    let active = 0;
+    let revealed = 0;
     let interval;
     let visible = false;
     let paused = false;
 
-    function showStep() {
-      list.toggleAttribute('data-sequenced', !motion.matches);
+    function renderSteps() {
+      const sequenced = !motion.matches;
+      list.toggleAttribute('data-sequenced', sequenced);
       items.forEach((item, index) => {
-        if (index === active && !motion.matches) item.setAttribute('aria-current', 'step');
+        item.toggleAttribute('data-revealed', sequenced && index < revealed);
+        if (sequenced && index === revealed - 1) item.setAttribute('aria-current', 'step');
         else item.removeAttribute('aria-current');
       });
     }
@@ -96,11 +98,11 @@
       clearInterval(interval);
       toggle.hidden = motion.matches;
       toggle.textContent = paused ? 'Play steps' : 'Pause steps';
-      showStep();
+      renderSteps();
       if (!visible || paused || motion.matches || document.hidden) return;
       interval = setInterval(() => {
-        active = (active + 1) % items.length;
-        showStep();
+        revealed = (revealed + 1) % (items.length + 1);
+        renderSteps();
       }, 1000);
     }
 
