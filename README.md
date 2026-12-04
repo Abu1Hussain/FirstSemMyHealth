@@ -21,14 +21,14 @@ The standalone file includes the styles, scripts, and images. It requires JavaSc
 | Explore the Demo | Full app, video walkthrough, and interactive patient preview |
 | Why choose MyHealth? | Three ways MyHealth supports everyday care |
 | Features | Carousel of app features |
-| Team | Group illustration and individual profiles |
+| Team | Hover names on the group illustration and open individual profiles |
 | Contact | App email in the footer |
 
 Old page URLs redirect to the corresponding sections of `index.html`.
 
 ## Walkthrough video
 
-**Explore the Demo** includes a YouTube walkthrough embedded from `youtube-nocookie.com`. The **Watch on YouTube** link opens the same video. Set `youtubeVideoId` in `src/config.cjs` to change the video. An MP4 set in `walkthroughVideo` takes priority.
+**Explore the Demo** includes a YouTube walkthrough embedded from `youtube-nocookie.com`. It starts muted when most of the player is visible. The **Watch on YouTube** link opens the same video. Set `youtubeVideoId` in `src/config.cjs` to change the video. An MP4 set in `walkthroughVideo` takes priority and starts muted.
 
 ### Use an MP4 instead
 

@@ -22,7 +22,8 @@
     function syncLocation() {
       const target = document.getElementById(location.hash.slice(1));
       openDisclosures(target);
-      const section = target?.closest('main > section, footer')?.id || 'home';
+      const section = target?.closest('.member-profile')
+        ? 'team' : target?.closest('main > section, footer')?.id || 'home';
       for (const link of links) {
         if (link.hash === '#' + section) link.setAttribute('aria-current', 'location');
         else link.removeAttribute('aria-current');
@@ -148,6 +149,66 @@
     update();
   }
 
+  function initDemoVideo(root) {
+    const frame = root.querySelector('iframe[data-autoplay-src]');
+    if (!frame) return;
+    const observer = new IntersectionObserver(([entry]) => {
+      if (entry.intersectionRatio <= 0.5) return;
+      frame.src = frame.dataset.autoplaySrc;
+      observer.disconnect();
+    }, { threshold: 0.51 });
+    observer.observe(frame);
+  }
+
+  function initProfileEffects(root, motion) {
+    let timer;
+    let active;
+    let fullText;
+
+    function start() {
+      clearTimeout(timer);
+      if (active) {
+        active.textContent = fullText;
+        active.classList.remove('is-typing');
+      }
+      active = root.querySelector('.member-profile:target [data-typewriter]');
+      if (!active) return;
+      const roles = JSON.parse(active.dataset.typewriter);
+      fullText = roles.join(' & ');
+      if (motion.matches) return;
+
+      let role = 0;
+      let characters = 0;
+      let deleting = false;
+      active.textContent = '';
+      active.classList.add('is-typing');
+
+      function tick() {
+        const word = roles[role];
+        characters += deleting ? -1 : 1;
+        active.textContent = word.slice(0, characters);
+        if (characters === word.length) {
+          if (roles.length === 1) {
+            active.classList.remove('is-typing');
+            return;
+          }
+          deleting = true;
+          timer = setTimeout(tick, 1500);
+        } else if (characters === 0) {
+          role = (role + 1) % roles.length;
+          deleting = false;
+          timer = setTimeout(tick, 240);
+        } else {
+          timer = setTimeout(tick, deleting ? 30 : 60);
+        }
+      }
+      timer = setTimeout(tick, 320);
+    }
+    window.addEventListener('hashchange', start);
+    motion.addEventListener('change', start);
+    start();
+  }
+
   function init(root = document) {
     if (!root.querySelector('#navigation')) return;
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -155,6 +216,8 @@
     initAbout(root);
     initSteps(root, motion);
     initFeatures(root, motion);
+    initDemoVideo(root);
+    initProfileEffects(root, motion);
   }
 
   window.MyHealthSite = { init };

@@ -32,6 +32,26 @@ assert(patientHome.includes('id="patient-preview"') && /src="patient-preview\.js
 assert.equal((patientHome.match(/data-preview-image=/g) || []).length, 3, 'Home includes three patient screenshots');
 // --- MyHealth AI Chat ---
 const config=require('./src/config.cjs'),{gatewayConfig}=require('./src/gateway-config.cjs');
+if (config.walkthroughVideo) {
+  const player = patientHome.match(/<video\b[^>]*>/)?.[0];
+  assert(player?.includes(' autoplay muted playsinline'), 'Native walkthrough starts muted');
+} else if (config.youtubeVideoId) {
+  const player = patientHome.match(/<iframe\b[^>]*data-autoplay-src="([^"]+)"[^>]*>/);
+  assert(player, 'YouTube walkthrough waits until the player is visible');
+  const params = new URL(player[1].replace(/&amp;/g, '&')).searchParams;
+  for (const key of ['autoplay', 'mute', 'playsinline']) assert.equal(params.get(key), '1');
+  assert(player[0].includes('allow="autoplay;'), 'The embedded player has autoplay permission');
+}
+assert.deepEqual(
+  [...patientHome.matchAll(/class="team-person team-person-(?:left|middle|right)" href="#([^"]+)"/g)].map(m => m[1]),
+  require('./src/team.cjs').hasImage() ? ['mohammed', 'ali', 'sayed'] : [],
+  'The team illustration links each character to their profile',
+);
+for (const member of require('./src/team.cjs').members) {
+  const section = patientHome.match(new RegExp(`<section class="section member-profile" id="${member.slug}"[\\s\\S]*?<\\/section>`))?.[0];
+  assert(section?.includes('data-typewriter'), `The original role effect is available for ${member.name}`);
+  assert(section.includes('href="#team"'), `The ${member.name} profile links back to Team`);
+}
 // Demo documents: copies of the gateway's trusted registry, byte for byte (the gateway checks the same fingerprints).
 const crypto=require('node:crypto');assert(config.demoDocuments.list.length>=10,'Demo documents listed');
 for(const d of config.demoDocuments.list){const bytes=fs.readFileSync(path.join(dir,config.demoDocuments.dir,d.file));assert.equal(bytes.subarray(0,5).toString(),'%PDF-',`${d.file} is a PDF`);assert.equal(crypto.createHash('sha256').update(bytes).digest('hex'),d.sha256,`${d.file} matches its registered fingerprint`);assert(patientHome.includes(`data-demo-file="${d.file}"`),`${d.file} is offered`);}

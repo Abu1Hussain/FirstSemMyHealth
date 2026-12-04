@@ -44,12 +44,12 @@ const checklist = items => `<ul class="checklist">${items.map(x=>`<li>${icon('ch
 const cta = () => `<section class="section"><div class="wrap"><div class="cta"><div>${tag('Your next step')}<h2>See how it all<br>comes together.</h2><p>Explore the patient, care team, and clinic experiences.</p><a class="button light" href="demo.html">Take a look inside ${arrow}</a></div><img src="assets/ai-guide.png" alt="The myhealth AI guide waving" width="320" height="320" loading="lazy"></div></div></section>`;
 const video = () => {
   const player = config.walkthroughVideo
-    ? `<video controls playsinline preload="metadata" aria-label="MyHealth walkthrough">
+    ? `<video controls autoplay muted playsinline preload="metadata" aria-label="MyHealth walkthrough">
         <source src="${esc(config.walkthroughVideo)}" type="video/mp4">
         ${config.walkthroughCaptions ? `<track kind="captions" src="${esc(config.walkthroughCaptions)}" srclang="en" label="English" default>` : ''}
       </video>`
     : config.youtubeVideoId
-      ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(config.youtubeVideoId)}?rel=0" title="MyHealth demo video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
+      ? `<iframe data-autoplay-src="https://www.youtube-nocookie.com/embed/${esc(config.youtubeVideoId)}?rel=0&amp;autoplay=1&amp;mute=1&amp;playsinline=1" title="MyHealth demo video" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
       : '<p class="video-coming-soon">Video walkthrough coming soon.</p>';
   return `<div class="showcase-video">
     <div class="video-devices">

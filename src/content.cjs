@@ -1,5 +1,5 @@
 const { config, esc, icon, arrow, tag, video } = require('./components.cjs');
-const { members, hasImage, portrait } = require('./team.cjs');
+const { members, hasImage, portrait, profile } = require('./team.cjs');
 const patientPreview = require('./patient-preview.cjs');
 
 const about = [
@@ -157,21 +157,26 @@ const home = () => `
           <h2 id="team-title">Meet the MyHealth team</h2>
           <p>Three University of Bahrain students working together on healthcare software.</p>
         </div>
-        ${hasImage() ? '<img class="showcase-team-image" src="assets/team.png" alt="The three illustrated MyHealth team members" width="1448" height="1086" loading="lazy">' : ''}
+        ${hasImage() ? `<div class="showcase-team-art"><div class="team-stage showcase-team-figure">
+          <img class="team-group" src="assets/team.png" alt="The three illustrated MyHealth team members" width="1448" height="1086" loading="lazy">
+          <div class="team-hotspots">
+            ${members.map(member => `<a class="team-person team-person-${member.position}" href="#${member.slug}" aria-label="View ${esc(member.fullName)}’s profile"><span class="team-name">${esc(member.name)} ${arrow}</span></a>`).join('')}
+          </div>
+        </div></div>` : ''}
       </div>
       <div class="showcase-team-cards">
         ${members.map(member => `
-          <details class="showcase-card team-card" id="${member.slug}">
-            <summary>
+          <article class="showcase-card team-card">
+            <a href="#${member.slug}">
               ${portrait(member)}
               <strong>${esc(member.fullName)}</strong>
               <span>${esc(member.roles.join(' · '))}</span>
               <span class="team-profile-link">View profile ${arrow}</span>
-            </summary>
-            <p>${esc(member.bio)}</p>
-          </details>`).join('')}
+            </a>
+          </article>`).join('')}
       </div>
     </div>
-  </section>`;
+  </section>
+  ${members.map(member => profile(member.slug)).join('')}`;
 
 module.exports = { home };

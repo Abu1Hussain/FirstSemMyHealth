@@ -1,6 +1,6 @@
 const fs = require('node:fs');
 const path = require('node:path');
-const { esc, tag, arrow, icon, config } = require('./components.cjs');
+const { esc, tag, arrow, icon } = require('./components.cjs');
 
 // Order matches the group illustration, from left to right.
 const members = [
@@ -22,6 +22,25 @@ function section({ supervision = false } = {}) {
 function profile(slug) {
   const m = members.find(member => member.slug === slug);
   if (!m) throw new Error('Unknown team member');
-  return `<section class="section member-profile"><div class="wrap"><a class="text-link profile-back" href="about.html#team">← Meet the team</a><div class="profile-hero"><div>${tag('The myhealth team')}<p class="profile-greeting">Hello, I'm</p><h1>${m.name}<span class="profile-full-name">${m.fullName}</span></h1><p class="profile-role"><span class="sr-only">${m.roles.join(' and ')}</span><span aria-hidden="true">I'm a <span class="typewriter" data-typewriter="${esc(JSON.stringify(m.roles))}">${m.roles[0]}</span></span></p><p class="profile-bio">${m.bio}</p><ul class="profile-skills" aria-label="Fields of interest">${m.focus.map(f => `<li>${f}</li>`).join('')}</ul><div class="button-row"><a class="button" href="mailto:${config.email}">Contact our team ${icon('mail')}</a><a class="button secondary" href="demo.html">Explore myhealth ${arrow}</a></div></div><div class="profile-art">${portrait(m, true)}<span class="profile-signature">${m.name}<small>Part of the myhealth team</small></span></div></div></div></section><section class="section soft"><div class="wrap"><div class="section-heading"><div>${tag('Together, we build')}<h2>Get to know the whole team.</h2></div><p>Three perspectives, working toward a clearer care experience.</p></div>${cards()}</div></section>`;
+  return `<section class="section member-profile" id="${m.slug}" aria-labelledby="profile-${m.slug}" tabindex="-1">
+    <div class="wrap">
+      <a class="text-link profile-back" href="#team">← Meet the team</a>
+      <div class="profile-hero">
+        <div>
+          ${tag('The myhealth team')}
+          <p class="profile-greeting">Hello, I’m</p>
+          <h2 id="profile-${m.slug}">${esc(m.name)}<span class="profile-full-name">${esc(m.fullName)}</span></h2>
+          <p class="profile-role"><span class="sr-only">${esc(m.roles.join(' and '))}</span><span aria-hidden="true">I’m a <span class="typewriter" data-typewriter="${esc(JSON.stringify(m.roles))}">${esc(m.roles.join(' & '))}</span></span></p>
+          <p class="profile-bio">${esc(m.bio)}</p>
+          <ul class="profile-skills" aria-label="Fields of interest">${m.focus.map(f => `<li>${esc(f)}</li>`).join('')}</ul>
+          <div class="button-row">
+            <a class="button" href="#contact">Contact our team ${icon('mail')}</a>
+            <a class="button secondary" href="#demo">Explore myhealth ${arrow}</a>
+          </div>
+        </div>
+        <div class="profile-art">${portrait(m, true)}<span class="profile-signature">${esc(m.name)}<small>Part of the myhealth team</small></span></div>
+      </div>
+    </div>
+  </section>`;
 }
 module.exports = { members, section, profile, hasImage, portrait };
