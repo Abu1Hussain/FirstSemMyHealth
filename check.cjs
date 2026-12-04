@@ -27,7 +27,10 @@ const uiSources=['src/patient-ai.js','src/patient-documents.js','src/patient-pol
 for(const f of uiSources){const s=fs.readFileSync(path.join(__dirname,f),'utf8');for(const v of ['11.2 g/dL','Amoxicillin','27.500','7KQ4M-2HXPD','Layla Hassan'])assert(!s.includes(v),`${f}: hard-coded document value ${v}`);}
 // The website never sends document text: only the fingerprint and printed code.
 {const ai=fs.readFileSync(path.join(__dirname,'src/patient-ai.js'),'utf8');for(const p of ['/v1/assistant/document/summarize','/v1/assistant/document/ask'])assert(!ai.includes(p),`patient-ai.js must not call ${p}`);for(const p of ['/v1/assistant/document/verify','/v1/assistant/document/explain','/v1/assistant/document/followup'])assert(ai.includes(p),`patient-ai.js calls ${p}`);
- const chat=fs.readFileSync(path.join(__dirname,'src/patient-chat.js'),'utf8');assert(/gateway\.verify\(\{ sha256, reference, lang/.test(chat),'verification sends only sha256, reference and language');}
+ const chat=fs.readFileSync(path.join(__dirname,'src/patient-chat.js'),'utf8');assert(/gateway\.verify\(\{ sha256, reference, lang/.test(chat),'verification sends only sha256, reference and language');
+ // Each document is explained in its own language, never the previous document's.
+ {const at=chat.indexOf("const lang = doc.card.language === 'ar' ? 'ar' : 'en';");assert(at>0&&chat.slice(at,at+500).includes('explainDoc(u, pending, doc, { lang, evidence: true })'),'each document is explained in its own language');}
+ assert(chat.includes("state.lang = isArabicText(text) ? 'ar' : 'en';"),'the conversation language follows the latest message');}
 // No provider key anywhere; the offline file carries no client token.
 for(const f of fs.readdirSync(dir).filter(f=>/\.(html|js|css)$/.test(f)).map(f=>path.join(dir,f)).concat(path.join(__dirname,'START-HERE.html'))){const s=fs.readFileSync(f,'utf8');assert(!/\bsk-[A-Za-z0-9]{20,}/.test(s)&&!s.includes('DEEPSEEK_API_KEY'),`${path.basename(f)}: provider key`);}
 assert(/"token":""/.test(fs.readFileSync(path.join(__dirname,'START-HERE.html'),'utf8')),'START-HERE.html carries no client token');

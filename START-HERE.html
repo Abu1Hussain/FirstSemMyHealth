@@ -1448,11 +1448,12 @@ function initPatientChat(root, config) {
     activate(doc);
     a.status = 'explaining';
     renderAttachment();
-    // An Arabic document is explained in Arabic, and the conversation continues in Arabic.
-    if (doc.card.language === 'ar') state.lang = 'ar';
-    const arabic = doc.card.language === 'ar';
-    const user = add({ role: 'user', text: `📎 ${arabic ? v.document.name.ar : v.document.name.en}`, lang: arabic ? 'ar' : 'en', isDocument: true, docKey: doc.key, channel: 'document' });
-    await run(user, (u, pending) => explainDoc(u, pending, doc, { lang: state.lang, evidence: true }));
+    // Each document is explained in its own language: Arabic in Arabic, English
+    // in English, whatever language an earlier document or message used.
+    const lang = doc.card.language === 'ar' ? 'ar' : 'en';
+    state.lang = lang;
+    const user = add({ role: 'user', text: `📎 ${lang === 'ar' ? v.document.name.ar : v.document.name.en}`, lang, isDocument: true, docKey: doc.key, channel: 'document' });
+    await run(user, (u, pending) => explainDoc(u, pending, doc, { lang, evidence: true }));
     if (state.attachment === a) { state.attachment = null; renderAttachment(); }
   }
   /** Leave the active document; another open one becomes active. */
@@ -1669,7 +1670,8 @@ function initPatientChat(root, config) {
   async function ask(raw) {
     const text = raw.trim().slice(0, 1000);
     if (!text || state.busy) return false;
-    if (isArabicText(text)) state.lang = 'ar';
+    // The conversation follows the language of the latest message.
+    state.lang = isArabicText(text) ? 'ar' : 'en';
     const user = add({ role: 'user', text, lang: isArabicText(text) ? 'ar' : 'en' });
     await run(user, respond);
     return true;
@@ -1682,7 +1684,7 @@ function initPatientChat(root, config) {
     if (state.gateway.status === 'unavailable') state.gateway = { status: 'idle' };
     state.messages = state.messages.filter(m => m !== message);
     const doc = user.isDocument ? state.docs.find(d => d.key === user.docKey) : null;
-    await run(user, doc ? (u, p) => explainDoc(u, p, doc, { lang: state.lang, evidence: true }) : respond);
+    await run(user, doc ? (u, p) => explainDoc(u, p, doc, { lang: doc.card.language === 'ar' ? 'ar' : 'en', evidence: true }) : respond);
   }
 
   // --- Open, minimise, close, reset ---
