@@ -11,6 +11,20 @@ console.log(`${page}: headings, landmarks, assets, anchors, and image alternativ
 for (const script of ['app.js','patient-preview.js']) new vm.Script(fs.readFileSync(path.join(dir,script),'utf8'));
 const standalone=fs.readFileSync(path.join(__dirname,'START-HERE.html'),'utf8');for(const script of standalone.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);assert(!/src="(?:https?:)?\/\//.test(standalone),'Standalone remote asset dependency');
 const patientHome=fs.readFileSync(path.join(dir,'index.html'),'utf8');
+assert.deepEqual(pages, ['index'], 'Only one content page is built');
+const sectionIds = ['home', 'about', 'solutions', 'features', 'contact', 'demo'];
+const navigation = patientHome.match(/<nav id="navigation"[^>]*>(.*?)<\/nav>/s)?.[1];
+assert(navigation, 'Main navigation is present');
+assert.deepEqual([...navigation.matchAll(/href="#([^"]+)"/g)].map(m => m[1]), sectionIds.slice(0, 5));
+for (const id of sectionIds) assert(new RegExp(`<section[^>]* id="${id}"`).test(patientHome), `Missing section: ${id}`);
+assert(/class="[^"]*header-cta[^"]*" href="#demo">Explore the Demo/.test(patientHome), 'Demo button stays on the page');
+assert(!/href="[^"]+\.html(?:#|")/.test(patientHome.replace(/href="https?:[^"]+"/g, '')), 'Local content links use section anchors');
+const oldPages = {about: 'about', services: 'solutions', features: 'features', contact: 'contact', demo: 'demo', 'project-details': 'project-details', mohammed: 'mohammed', ali: 'ali', sayed: 'sayed'};
+for (const [page, section] of Object.entries(oldPages)) {
+  const redirect = fs.readFileSync(path.join(dir, page + '.html'), 'utf8');
+  assert(redirect.includes(`content="0; url=index.html#${section}"`), `Incorrect redirect: ${page}`);
+  assert(patientHome.includes(`id="${section}"`), `Missing redirect destination: ${section}`);
+}
 assert(patientHome.includes('id="patient-preview"') && /src="patient-preview\.js\?v=[0-9a-f]{10}"/.test(patientHome), 'Home mounts the patient preview');
 assert.equal((patientHome.match(/data-preview-image=/g) || []).length, 3, 'Home includes three patient screenshots');
 // --- MyHealth AI Chat ---
@@ -40,6 +54,6 @@ assert(/"token":""/.test(fs.readFileSync(path.join(__dirname,'START-HERE.html'),
  for(const [q,kind,intent] of [['Summarize this report','report','summary'],['What is the hemoglobin result?','report','result:hemoglobin'],['How do I book an appointment?','guide'],['What is the platelet count?','report','result:platelet_count'],['When was this report made?','report','report_date'],['Is my hemoglobin normal?','medical'],['Should I take iron tablets?','medical'],['ما هي نتيجة الهيموغلوبين؟','report','result:hemoglobin'],['What is my cholesterol?','report','not_listed'],['Does the report list reference ranges?','report','notes'],['What is hemoglobin?','definition'],["I can't breathe",'emergency'],['open my records','guide'],['hello','smalltalk']]){const r=sandbox.classify(q,report);assert.equal(r.kind,kind,`classify "${q}" kind`);if(intent)assert.equal(r.intent,intent,`classify "${q}" intent`);}
  for(const [text,ref] of [['Verification: 7KQ4M-2HXPD.','7KQ4M-2HXPD'],['R8TW3-K6NJA • 2026-11-29 • 1\nVerification: R8TW3-K6NJA','R8TW3-K6NJA'],['ﺭﻣﺰ ﺍﻟﺘﺤﻘﻖ: .W4XB6-8HRPN  W4XB6-8HRPN','W4XB6-8HRPN'],['Royal Hospital report ID 123-456',null],['ABCDE-12345 BH-MD-20417',null]])assert.equal(sandbox.findRef(text),ref,`reference in "${text}"`);
  console.log('Chat: demo documents match the registry, pdf.js, markup, CSP, no document text sent, no hard-coded values or keys, 14 question routes, reference extraction passed');}
-const all=pages.map(p=>fs.readFileSync(path.join(dir,p+'.html'),'utf8')).join('\n');for(const phrase of ['Sayed Hussain Ali Shubbar Hasan','info@myhealthbh.online','logistic','pharmacy','pending','family','Arabic','0.754','69 application tables'])assert(all.includes(phrase),`Coverage: ${phrase}`);
+for (const phrase of ['Sayed Hussain Ali Shubbar Hasan','info@myhealthbh.online','Arabic','id="guide-next"','id="contact-form"','project-report.txt','project-proposal.txt','assets/doctor.png','assets/ai-peek.png']) assert(patientHome.includes(phrase), `Coverage: ${phrase}`);
 console.log(`PASS: ${pages.length} pages; ${localLinks} local links/assets; ${images} image alternatives; JS syntax; standalone asset isolation; critical source coverage.`);
 

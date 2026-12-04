@@ -1,34 +1,35 @@
 # myhealth — complete website
 
-Ten pages, the original doctor and AI characters, real application screenshots, an interactive introduction, and a video area. Built around the supplied proposal and report with the latest inspected repository scope.
+A one-page showcase with the original doctor and AI characters, app screenshots, guided examples, and a video walkthrough.
 
 ## Open it now — no installation
 
 1. Extract the ZIP.
 2. Double-click **START-HERE.html**.
-3. Use the menu to move between all ten pages.
+3. Use the menu to jump to a section.
 
-The standalone file contains the styles, scripts, images, pages, and source-text downloads. No package installation, server, or Internet connection is needed to explore it. Internet is needed only for external links, including the Flutter app demo. A browser with JavaScript is required for the standalone file. You may also open `dist/index.html`; the multipage website includes its main content directly in each HTML file.
+The standalone file includes the styles, scripts, images, and project downloads. It requires JavaScript. The hosted app, video playback, and online chat require an Internet connection. You can also open `dist/index.html`.
 
-## Pages
+## Sections
 
-| File | Purpose |
+| Section | Purpose |
 | --- | --- |
-| index.html | Product introduction, real patient screenshots, AI chat, role selector, journey, video |
-| about.html | Problem, mission, vision, objectives, all three team members, supervisor |
-| services.html | Patient, staff, admin, and all five staff roles |
-| features.html | 25 searchable capabilities with audience filters and honest status labels |
-| demo.html | Three interactive workflows, full-app link, video area, FAQ |
-| contact.html | Confirmed email, draft-email form, LinkedIn placeholder |
-| project-details.html | Report coverage, scope, technology, research, evidence, timeline, roadmap, source text |
+| Home | MyHealth introduction and app screenshot |
+| About | University project, team, and downloadable documents |
+| Solutions | Patient, care-team, and administrator workspaces |
+| Features | Appointments, records, Care Navigator, and language support |
+| Contact | Email and draft-email form |
+| Explore the Demo | Full app, interactive patient preview, guided examples, and video |
+
+Old page URLs redirect to the corresponding sections of `index.html`.
 
 ## Walkthrough video
 
-Home and Demo show the MyHealth demo from YouTube in **Meet myhealth**. It is embedded from `youtube-nocookie.com` and plays only when the visitor presses Play. A **Watch on YouTube** link below the player opens the same video if embedded playback is blocked. Change the video with `youtubeVideoId` in `src/config.cjs`; an MP4 set in `walkthroughVideo` takes priority.
+**Explore the Demo** includes a YouTube walkthrough embedded from `youtube-nocookie.com`. The **Watch on YouTube** link opens the same video. Set `youtubeVideoId` in `src/config.cjs` to change the video. An MP4 set in `walkthroughVideo` takes priority.
 
 ### Use your own MP4 instead
 
-To try a video immediately, open Home or Demo, expand **Preview your own video**, and choose a video from your device. This only plays the file locally; it does not upload, save, or publish it. Reloading or leaving the page clears the preview.
+In **Explore the Demo**, expand **Watch the video walkthrough**, then **Preview your own video**. Choose a file to play it locally. Reloading the page clears the preview.
 
 For the published website:
 
@@ -38,7 +39,7 @@ For the published website:
 4. Run `node build.cjs`.
 5. Upload the contents of `dist/` to your static host.
 
-This updates the Home and Demo video players. Use an H.264 MP4 for broad browser compatibility. The standalone file does not embed large videos; after configuring a relative video path, keep its referenced `assets` directory alongside the standalone file or use the normal `dist` website. An HTTPS video URL also works when online.
+This updates the walkthrough player. Use an H.264 MP4 for broad browser compatibility. For a standalone preview with a relative video path, keep the referenced `assets` directory alongside the preview. An HTTPS video URL works when online.
 
 ## Edit and rebuild
 
@@ -51,15 +52,14 @@ node check.cjs
 
 - `src/config.cjs`: contact, links, walkthrough, review information.
 - `src/content.cjs`: main page content.
-- `src/details.cjs`: report and proposal detail page.
 - `src/components.cjs`: shared navigation, footer, video area, and components.
-- `src/client.js`: role switching, search, guided demo, draft-email form, local video preview.
+- `src/client.js`: section navigation, guided demo, draft-email form, and video preview.
 - `dist/style.css`: responsive layout, colors, typography, reduced-motion and print rules.
 - `dist/assets/`: actual logo, app screenshots, supplied characters.
 - `docs/CONTENT-COVERAGE.md`: proposal/report/requirement-to-page map.
 - `docs/SOURCE-REVIEW.md`: source scope, assets, evidence, and verification limits.
 
-`build.cjs` generates the ten HTML pages, browser assets, the standalone preview, and page metadata. Edit source files rather than generated HTML. To serve locally when desired, run `node preview.cjs` and open the URL it prints.
+`build.cjs` generates the single page, legacy redirects, browser assets, and standalone preview. Run `node preview.cjs` and open the printed URL to serve it locally.
 
 ## Patient preview and MyHealth AI Chat
 

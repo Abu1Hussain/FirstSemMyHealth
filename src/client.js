@@ -30,12 +30,40 @@ function init(root=document){
  });
  const q=s=>root.querySelector(s),qa=s=>[...root.querySelectorAll(s)];
  const menu=q('.menu-toggle'),nav=q('#navigation');
- menu?.addEventListener('click',()=>{const open=menu.getAttribute('aria-expanded')!=='true';menu.setAttribute('aria-expanded',String(open));menu.setAttribute('aria-label',open?'Close navigation':'Open navigation');nav.classList.toggle('open',open)});
- nav?.addEventListener('keydown',e=>{if(e.key==='Escape'){nav.classList.remove('open');menu.setAttribute('aria-expanded','false');menu.focus()}});
- qa('[data-role]').forEach(b=>b.addEventListener('click',()=>qa('[data-role]').forEach(x=>{x.setAttribute('aria-pressed',String(x===b));q('#'+x.getAttribute('aria-controls')).hidden=x!==b})));
- const cards=qa('[data-feature-role]'),filters=qa('[data-filter]'),search=q('#feature-search');let filter='all';
- function filterFeatures(){const term=(search?.value||'').trim().toLocaleLowerCase();let count=0;cards.forEach(c=>{const show=(filter==='all'||c.dataset.featureRole===filter||c.dataset.featureRole==='everyone')&&c.textContent.toLocaleLowerCase().includes(term);c.hidden=!show;if(show)count++});if(q('#feature-count'))q('#feature-count').textContent=`${count} ${count===1?'feature':'features'} shown`;if(q('#feature-empty'))q('#feature-empty').hidden=count!==0;}
- filters.forEach(b=>b.addEventListener('click',()=>{filter=b.dataset.filter;filters.forEach(x=>x.setAttribute('aria-pressed',String(x===b)));filterFeatures()}));search?.addEventListener('input',filterFeatures);
+ if (menu && nav) {
+   const setMenu = open => {
+     menu.setAttribute('aria-expanded', String(open));
+     menu.setAttribute('aria-label', open ? 'Close navigation' : 'Open navigation');
+     nav.classList.toggle('open', open);
+   };
+   menu.addEventListener('click', () => setMenu(menu.getAttribute('aria-expanded') !== 'true'));
+   nav.addEventListener('keydown', event => {
+     if (event.key === 'Escape') {
+       setMenu(false);
+       menu.focus();
+     }
+   });
+   nav.addEventListener('click', event => {
+     if (event.target.closest('a')) setMenu(false);
+   });
+
+   const navigationLinks = qa('#navigation a, .header-cta');
+   const syncLocation = () => {
+     const target = document.getElementById(location.hash.slice(1));
+     let disclosure = target?.closest('details');
+     while (disclosure) {
+       disclosure.open = true;
+       disclosure = disclosure.parentElement.closest('details');
+     }
+     const section = target?.closest('main > section')?.id || 'home';
+     for (const link of navigationLinks) {
+       if (link.hash === '#' + section) link.setAttribute('aria-current', 'location');
+       else link.removeAttribute('aria-current');
+     }
+   };
+   window.addEventListener('hashchange', syncLocation);
+   syncLocation();
+ }
  const journeys={
  record:[['Patient workspace','Add a sample report','Choose a supported PDF and enter its date and source. The app checks the file and looks for duplicates.','Original file kept with its source'],['Patient workspace','Keep the review state clear','The report appears as pending review. An upload is not automatically treated as verified clinical information.','Status: pending review'],['Care-team workspace','Review the information','An authorized clinician accepts or rejects the imported record. The decision and relevant history are kept.','Review decision recorded'],['Patient workspace','Return to the whole story','Open the record and original document. A report explanation, when available, remains a draft for professional review.','Record, source, and review state together']],
  visit:[['Patient workspace','Choose a clinician and time','Browse clinicians and select an open appointment. Final availability is checked when the booking is saved.','A sample time is selected'],['Booking checks','Confirm the visit','The app checks permission, schedules, exceptions, and conflicts. Repeating a successful request returns its existing result.','One local booking with visit details'],['Care-team workspace','Record the consultation','The assigned clinician opens the relevant chart, records observations, and saves a draft with medicine details where needed.','Draft saved for the visit'],['Care-team workspace','Finalize and follow up','Finalization saves the signed note and related changes together. Later corrections are added as amendments.','Signed visit history is preserved']],

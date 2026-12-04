@@ -1,46 +1,35 @@
-const team = require('./team.cjs');
+const { config, esc, icon, arrow, video } = require('./components.cjs');
+const { members, hasImage } = require('./team.cjs');
 const patientPreview = require('./patient-preview.cjs');
-const {config,icon,arrow,tag,intro,checklist,cta,video} = require('./components.cjs');
-const featureList = [
- ['patient','record','Your health history','Follow reports, lab results, medicines, vital signs, and visit notes in one timeline. Open the original document and see its source and review status.','Available in local demo'],
- ['patient','record','Upload and review reports','Add a supported medical file with its date and source. Duplicate checks help avoid repeated copies. An uploaded record stays pending until an authorized clinician accepts or rejects it.','Available in local demo'],
- ['patient','calendar','Appointments that stay organized','Find a clinician and available time, confirm a booking, and keep the visit details close. Cancel or reschedule when the appointment rules allow it.','Available in local demo'],
- ['patient','people','Family access, with permission','View or manage a linked family member’s information only after the link is accepted and the right permission is granted. The selected patient stays clear.','Available in local demo'],
- ['patient','chat','Keep in touch with your care team','Use the messages workspace and check in-app notifications. Messages follow the permitted patient and care-team relationship.','Available; mode dependent'],
- ['patient','record','Medical documents','Request supported documents, such as sick-leave documents, track their progress, and download available issued PDFs. Approval, issuance, and rendering have separate states.','Selected workflows implemented'],
- ['patient','plus','Everyday health tools','Explore nutrition estimates, calculators, converters, health preferences, and emergency information. These tools support information and organization; they are not a diagnosis.','Available in local demo'],
- ['patient','plus','Invoices and payment examples','Review invoices and explore payment, retry, and refund states using sample data. The local payment gateway is simulated and moves no real money.','Simulation'],
- ['staff','calendar','A clear daily schedule','See upcoming visits and open the charts of patients connected to your work. Staff access follows role and care relationships.','Available in local demo'],
- ['staff','record','Consultations from draft to signed note','Save a draft, record observations, and finalize a visit with related records and medicine orders. Later corrections are added as amendments instead of replacing the signed note.','Available in local demo'],
- ['staff','shield','Review imported information','Accept or reject eligible patient uploads and preserve the decision history. An original file and its fingerprint help track where the information came from.','Available in local demo'],
- ['staff','people','Follow-up work with a clear owner','Track task priority, owner, status, and history. Authorized staff can acknowledge, hand over, escalate, or finish assigned work. Repeated source events are checked for duplicates.','Available in local demo'],
- ['staff','plus','Nursing, reception, pharmacy, and dental work','Selected workspaces cover intake and observations, check-in and queues, dispensing and stock, and dental charts. Each role has its own permitted actions.','Selected workflows implemented'],
- ['admin','people','People, departments, and settings','Manage user accounts, roles, staff, departments, and operational settings from the administrator workspace. Admin access does not automatically grant access to every clinical record.','Available in local demo'],
- ['admin','record','Document approvals and history','Authorized issuers approve and issue document versions with saved patient, issuer, language, and template details. A failed PDF render stays unavailable for download.','Policy review still required'],
- ['admin','calendar','A view of clinic activity','Review appointments, operational requests, billing examples, historical demand, analytics, and audit entries.','Available in local demo'],
- ['everyone','globe','English and Arabic','Switch between English and Arabic in the application, with right-to-left layouts and local date and currency conventions.','Implemented; manual review open'],
- ['everyone','plus','Comfortable on different screens','The app adapts navigation for phones, tablets, and desktops, and offers light/dark appearance, contrast, and text-size preferences. Formal accessibility acceptance remains open.','Implemented; manual review open'],
- ['everyone','shield','Access checks beyond the screen','Permissions are checked when protected records are read or changed, including care-team and family access. The public browser demo is for synthetic data only.','Prototype controls'],
- ['research','spark','AI report explanations and questions','The proposal aims to explain uploaded PDF reports in simple words. The current code includes an optional report-AI gateway. Connected output is a draft; without a service, the app shows a labelled on-device summary and a not-connected notice for questions.','Optional connected service'],
- ['research','spark','Clinical summary and scribe research','The report describes example summaries and clinical drafting interfaces. Live clinical AI is unvalidated and disabled in the approved demonstration.','Demo / disabled for clinical use'],
- ['research','calendar','No-show prediction experiment','An 11-input logistic-regression model explores missed appointments using synthetic data. Operational risk scoring is disabled; it does not rank real patients or decide care.','Research only'],
- ['research','shield','Rules-based flags','Selected observations can trigger demonstration flags and follow-up work. These rules have not been approved for diagnosis or clinical triage.','Unvalidated demonstration'],
- ['research','people','Shared-server pilot','A separate Node.js service supports selected shared workflows. Coverage is incomplete, and it does not automatically sync a browser’s local data or connect to hospital systems.','Partial pilot'],
- ['research','chat','External reminders','The app prepares reminder and notification work. A queued message is not proof that an SMS, email, or push notification reached someone after the app closed.','Provider integration incomplete']
+
+const solutions = [
+  ['people', 'Patients', 'Book visits and keep health information together.'],
+  ['record', 'Care teams', 'Review records, document visits, and manage follow-up work.'],
+  ['shield', 'Clinic administrators', 'Manage staff, departments, and clinic activity.'],
 ];
-const roleData = {
- patient:{label:'For patients',title:'Your health story,<br>in one place.',copy:'From your next appointment to your last report, find the information you need without jumping between separate tools.',image:'home.png',alt:'Actual myhealth patient dashboard with synthetic data',items:['Browse records, lab results, and medicines','Book and manage appointments','Request documents and manage permitted family links']},
- staff:{label:'For care teams',title:'A clearer day.<br>A connected team.',copy:'Move from the daily schedule to the patient chart, save consultation notes, and follow the work that needs your attention.',image:'staff.png',alt:'Actual myhealth staff workspace with synthetic data',items:['Review relevant patient records','Complete consultations and medicine orders','Track follow-up work, ownership, and history']},
- admin:{label:'For administrators',title:'Keep the clinic<br>moving together.',copy:'Bring people, departments, appointments, requests, and operational activity into one management workspace.',image:'admin.png',alt:'Actual myhealth administrator workspace with synthetic data',items:['Manage accounts, roles, and departments','Review requests, appointments, and billing examples','Follow document approvals and audit activity']}
-};
+
+const features = [
+  ['calendar', 'Appointments', 'Find a clinic or doctor and choose an available time.'],
+  ['record', 'Health records', 'See visits, medicines, and documents in one timeline.'],
+  ['spark', 'Care Navigator', 'Try a plain-language explanation of a sample MyHealth report.'],
+  ['globe', 'English and Arabic', 'Use the app in either language, with right-to-left layouts in Arabic.'],
+];
+
+const items = list => list.map(([glyph, title, copy]) => `
+  <article>
+    ${icon(glyph)}
+    <h3>${title}</h3>
+    <p>${copy}</p>
+  </article>`).join('');
+
 const home = () => `
-  <section class="landing-hero" aria-labelledby="landing-title">
+  <section class="landing-hero" id="home" aria-labelledby="landing-title">
     <div class="wrap landing-hero-inner">
       <div class="landing-copy">
         <h1 id="landing-title">Your health,<br>in one place.</h1>
         <p>Book appointments, find your health records, and understand reports in plain language.</p>
         <div class="button-row">
-          <a class="button light" href="demo.html">Explore the Demo ${arrow}</a>
+          <a class="button light" href="#demo">Explore the Demo ${arrow}</a>
           <a class="landing-preview-link" href="#patient-preview">See the patient app</a>
         </div>
       </div>
@@ -51,42 +40,68 @@ const home = () => `
       </div>
     </div>
   </section>
-  <section class="section landing-services" id="workspaces" aria-labelledby="landing-services-title">
-    <div class="wrap">
-      <h2 id="landing-services-title">What you can do</h2>
-      <div class="landing-service-list">
-        <article>
-          ${icon('calendar')}
-          <h3>Book an appointment</h3>
-          <p>Find a clinic or doctor and choose an available time.</p>
-        </article>
-        <article id="records">
-          ${icon('record')}
-          <h3>Find your health records</h3>
-          <p>See visits, medicines, and documents in one timeline.</p>
-        </article>
-        <article>
-          ${icon('spark')}
-          <h3>Understand a report</h3>
-          <p>Try Care Navigator with a sample MyHealth document.</p>
-        </article>
+  <section class="section onepage-section" id="about" aria-labelledby="about-title">
+    <div class="wrap onepage-about">
+      <div>
+        <h2 id="about-title">About MyHealth</h2>
+        <p>MyHealth is a University of Bahrain project that brings patient records, appointments, and clinic work into one app.</p>
+        <details id="team" class="onepage-disclosure">
+          <summary>Meet the team</summary>
+          <ul class="onepage-team">
+            ${members.map(member => `<li id="${member.slug}"><strong>${esc(member.fullName)}</strong><span>${esc(member.roles.join(' · '))}</span></li>`).join('')}
+          </ul>
+        </details>
+        <details id="project-details" class="onepage-disclosure">
+          <summary>Project documents</summary>
+          <div class="onepage-downloads">
+            <a class="text-link" href="downloads/project-proposal.txt" download>Project proposal ${arrow}</a>
+            <a class="text-link" href="downloads/project-report.txt" download>Project report ${arrow}</a>
+          </div>
+        </details>
       </div>
+      ${hasImage() ? '<img class="onepage-team-image" src="assets/team.png" alt="Illustration of the three MyHealth team members" loading="lazy">' : ''}
     </div>
   </section>
-  ${patientPreview()}
-  <section class="landing-project" id="team" aria-labelledby="landing-project-title">
-    <div class="wrap landing-project-inner">
-      <div>
-        <h2 id="landing-project-title">Built in Bahrain</h2>
-        <p>MyHealth is a University of Bahrain project. The demo uses sample data.</p>
-      </div>
-      <a class="text-link" href="about.html">Meet the team ${arrow}</a>
+  <section class="section soft onepage-section" id="solutions" aria-labelledby="solutions-title">
+    <div class="wrap" id="workspaces">
+      <h2 id="solutions-title">Solutions</h2>
+      <div class="landing-service-list">${items(solutions)}</div>
+    </div>
+  </section>
+  <section class="section onepage-section" id="features" aria-labelledby="features-title">
+    <div class="wrap" id="records">
+      <h2 id="features-title">Features</h2>
+      <div class="landing-service-list onepage-features">${items(features)}</div>
+    </div>
+  </section>
+  <section class="section soft onepage-section" id="contact" aria-labelledby="contact-title">
+    <div class="wrap">
+      <h2 id="contact-title">Contact</h2>
+      <p>Have a question or feedback about MyHealth?</p>
+      <a class="text-link" href="mailto:${config.email}">${config.email} ${arrow}</a>
+      <details class="onepage-disclosure onepage-form">
+        <summary>Write a message</summary>
+        <form class="contact-form" id="contact-form" data-email="${config.email}"><p>This form prepares a message in your email app. You choose when to send it.</p><label for="contact-name">Your name</label><input id="contact-name" name="name" autocomplete="name" maxlength="100" required placeholder="Your name"><label for="contact-email">Your email</label><input id="contact-email" name="email" type="email" autocomplete="email" maxlength="200" required placeholder="you@example.com"><label for="contact-topic">What is your message about?</label><select id="contact-topic" name="topic"><option>General question</option><option>Website or app feedback</option><option>Project demonstration</option><option>Collaboration</option></select><label for="contact-message">Your message</label><textarea id="contact-message" name="message" rows="5" maxlength="4000" required placeholder="Tell us a little about your idea or question."></textarea><p class="small-text">Please keep medical records and personal health details out of this contact form.</p><button class="button" type="submit">Open email draft ${arrow}</button><p id="form-status" role="status" class="small-text"></p></form>
+      </details>
+    </div>
+  </section>
+  <section class="section onepage-section onepage-demo" id="demo" aria-labelledby="demo-title">
+    <div class="wrap">
+      <h2 id="demo-title">Explore the Demo</h2>
+      <p>Try MyHealth with sample data as a patient, staff member, or administrator.</p>
+      <a class="button" href="${config.demo}" target="_blank" rel="noopener noreferrer">Open the full app ${arrow}</a>
+    </div>
+    ${patientPreview()}
+    <div class="wrap">
+      <details class="onepage-disclosure" id="guided-demo">
+        <summary>Try a guided example</summary>
+        <div class="guide-layout"><div class="guide-choices" aria-label="Select a guided example"><button type="button" data-journey="record" aria-pressed="true">${icon('record')} Upload &amp; review a report ${arrow}</button><button type="button" data-journey="visit" aria-pressed="false">${icon('calendar')} Book &amp; complete a visit ${arrow}</button><button type="button" data-journey="task" aria-pressed="false">${icon('people')} Follow up a staff task ${arrow}</button><span class="small-text">Illustrative workflow · no patient data required</span></div><div class="guide-card"><div class="guide-progress"><span id="guide-position">Step 1 of 4</span><div id="guide-dots" aria-hidden="true"></div></div><div id="guide-content" aria-live="polite"><span class="eyebrow">Patient workspace</span><h3>Add a sample report</h3><p>Choose a supported PDF and enter its date and source. The app checks the file and looks for duplicates.</p><div class="guide-result"><span>Example result</span><strong>Original file kept with its source</strong></div></div><div class="guide-actions"><button type="button" class="button secondary" id="guide-prev" disabled>Previous</button><button type="button" class="button" id="guide-next">Next step ${arrow}</button></div></div></div>
+      </details>
+      <details class="onepage-disclosure" id="walkthrough">
+        <summary>Watch the video walkthrough</summary>
+        ${video()}
+      </details>
     </div>
   </section>`;
-const about = () => `${intro('Our story','Care feels clearer<br>when it connects.','myhealth began with a practical question: how can patients and clinic teams find what they need in one place?')}<section class="section"><div class="wrap editorial"><div class="doctor-portrait"><span class="portrait-circle"></span><img src="assets/doctor.png" alt="The myhealth doctor character" width="390" height="480"><span class="portrait-caption">Built with care in Bahrain.</span></div><div>${tag('The problem we are working on')}<h2>Too many separate steps.<br>One shared idea.</h2><p>Patients may keep reports, visit details, and appointment information in different places. Staff also need a clear way to review records, manage visits, and follow daily work.</p><p>myhealth brings these activities into separate but connected workspaces for patients, care teams, and administrators. The proposal also asks how an AI chatbot could explain uploaded PDF reports in simple words.</p><p>The report explores record summaries, reliable booking, missed-appointment research, and staff follow-up. The aim is easier organization; better clinical outcomes have not yet been measured.</p></div></div></section><section class="section soft"><div class="wrap"><div class="values-grid"><article>${tag('Our mission')}<h2>Make everyday care<br>easier to follow.</h2><p>Bring records, appointments, documents, and clinic work into a clear, role-based experience.</p></article><article>${tag('Our vision')}<h2>Information that<br>brings people closer.</h2><p>Work toward care that is easier to understand and coordinate, with clear permissions and healthcare professionals in charge.</p></article></div><div class="objective-list"><h3>What we set out to do</h3>${checklist(['Help patients view records, book appointments, and download available documents.','Help clinical staff manage visits, records, and assigned follow-up work.','Give administrators tools for people, appointments, and clinic activity.','Explore simple explanations of uploaded medical reports.','Support English and Arabic across different screen sizes.','Test the software and clearly explain its current limits.'])}</div></div></section>${team.section({supervision:true})}<section class="section soft"><div class="wrap"><div class="section-heading"><div>${tag('Why it matters')}<h2>A useful starting point<br>for each part of care.</h2></div></div><div class="three-columns"><article><h3>For patients</h3><p>A clearer place to find personal records, visits, documents, and permitted family information.</p></article><article><h3>For clinic teams</h3><p>Connected schedules, patient context, and follow-up work with an owner and history.</p></article><article><h3>For future research</h3><p>A prototype to test usability, shared workflows, and carefully reviewed AI support.</p></article></div><a class="text-link" href="project-details.html">Read the evidence and future plans ${arrow}</a></div></section>${cta()}`;
-const services = () => `${intro('Our solutions','Every part of care.<br>A place of its own.','Patient tools, care-team workspaces, and clinic management — connected by clear roles and permissions.')}<section class="section"><div class="wrap solution-index">${Object.entries(roleData).map(([k,r],i)=>`<a href="#${k}"><span>0${i+1}</span><strong>${r.label}</strong>${arrow}</a>`).join('')}</div></section>${Object.entries(roleData).map(([k,r],i)=>`<section class="section ${i%2?'soft':''}" id="${k}"><div class="wrap editorial ${i%2?'reverse':''}"><div>${tag(r.label)}<h2>${r.title}</h2><p class="lead">${r.copy}</p>${checklist(r.items)}<a class="button" href="demo.html#guided-demo">Explore a sample journey ${arrow}</a></div><div class="solution-visual ${k==='patient'?'portrait':''}"><img src="assets/${r.image}" alt="${r.alt}" loading="lazy"><span class="image-note">Actual application · synthetic records</span></div></div></section>`).join('')}<section class="section"><div class="wrap"><div class="section-heading"><div>${tag('The care team, connected')}<h2>Built around the work<br>each person does.</h2></div><p>Selected workflows are available for five staff roles. Each role sees the actions and information it is permitted to use.</p></div><div class="staff-roles">${[['01','Doctors','Review charts, save consultation drafts, finalize notes, and issue medicine orders.'],['02','Nurses','Record intake and observations, review relevant information, and follow assigned care work.'],['03','Receptionists','Find patients, manage bookings and check-in, and support clinic queues and document requests.'],['04','Pharmacists','Review medicine queues, record dispensing, and manage stock in supported workflows.'],['05','Dentists','Use the relevant schedule and patient record with selected dental chart and treatment workflows.']].map(([n,h,p])=>`<article><span>${n}</span><h3>${h}</h3><p>${p}</p></article>`).join('')}</div></div></section><section class="section navy-section"><div class="wrap editorial"><div>${tag('Designed to keep work traceable')}<h2>Clear steps.<br>Visible progress.</h2></div><div>${checklist(['A booking checks availability again before it is saved.','An uploaded report shows whether it has been reviewed.','A signed consultation keeps later corrections as amendments.','A document is downloadable only when a usable file is ready.','A staff task has a responsible person, a status, and a history.'])}</div></div></section>${cta()}`;
-const featureCards = () => featureList.map(([role,i,h,p,state])=>`<article class="feature-card" data-feature-role="${role}"><div class="feature-card-top">${icon(i)}<span>${role==='everyone'?'Everyone':role==='research'?'AI & future services':role==='admin'?'Administrators':role==='staff'?'Care teams':'Patients'}</span></div><h3>${h}</h3><p>${p}</p><span class="feature-status">${state}</span></article>`).join('');
-const features = () => `${intro('Product features','Useful details.<br>A clearer experience.','Explore what myhealth brings together, who it helps, and what is still being developed.')}<section class="section compact-top"><div class="wrap"><div class="feature-tools"><div class="filter-group" aria-label="Filter features by audience">${[['all','All features'],['patient','Patients'],['staff','Care teams'],['admin','Administrators'],['research','AI & research']].map(([key,label])=>`<button type="button" data-filter="${key}" aria-pressed="${key==='all'}">${label}</button>`).join('')}</div><label class="feature-search">Search features<input type="search" id="feature-search" placeholder="Try records, pharmacy, Arabic…"></label></div><p class="small-text" id="feature-count" role="status">${featureList.length} features and capabilities</p><div class="feature-grid">${featureCards()}</div><p class="empty-state" id="feature-empty" hidden>No matching features. Try another word or select all features.</p></div></section><section class="section soft" id="ai"><div class="wrap ai-story"><div class="ai-visual"><img src="assets/ai-guide.png" alt="myhealth AI guide" width="400" height="400" loading="lazy"></div><div>${tag('AI, explained simply')}<h2>A guide to the report.<br>A professional makes<br>the care decisions.</h2><p>The proposal’s goal is a chatbot that explains uploaded medical PDF reports. The report describes demonstration summaries and unvalidated clinical AI. The newer source also provides an optional gateway for report explanations and follow-up questions.</p>${checklist(['Without a connected service: a labelled on-device summary, with report questions marked not connected.','With the service: draft explanations and report-based answers, with checks for supporting quotes.','If a long report is only partly processed: the app discloses that coverage is incomplete.','Clinical recommendations and operational no-show scores remain disabled.'])}<p class="small-text">This website’s guide is an illustration. It does not receive your reports or provide medical advice.</p><a class="text-link" href="project-details.html#ai-evidence">Read the AI evidence and limits ${arrow}</a></div></div></section><section class="section"><div class="wrap"><div class="section-heading"><div>${tag('What makes the idea useful')}<h2>More context.<br>Fewer disconnected steps.</h2></div><p>The project combines these ideas in one prototype. This is a product focus, not a claim that competing services lack them.</p></div><div class="three-columns"><article><h3>A complete care journey</h3><p>Records, bookings, consultations, medicines, documents, and follow-up work can be explored together.</p></article><article><h3>A clear history of changes</h3><p>Sources, review states, document versions, and task history make important steps easier to follow.</p></article><article><h3>A local, bilingual experience</h3><p>English and Arabic interfaces, right-to-left layouts, and adaptable navigation support different users.</p></article></div></div></section>${cta()}`;
-const demo = () => `${intro('MyHealth','Explore the Demo','Try the app with sample data, follow a guided example, or watch the walkthrough.')}<section class="section compact-top"><div class="wrap"><div class="demo-launch"><div>${tag('The full application')}<h2>Try MyHealth</h2><p>Choose Patient, Staff, or Admin on the sign-in screen.</p><div class="button-row"><a class="button" href="${config.demo}" target="_blank" rel="noopener noreferrer">Open the full app ${arrow}</a><a class="button secondary" href="index.html#patient-preview">See the patient app</a><a class="button secondary" href="${config.repository}" target="_blank" rel="noopener noreferrer">View the source ↗</a></div></div><div class="demo-note">${icon('shield')}<strong>Use sample information only</strong><p>The hosted app keeps synthetic records in your browser. Different browsers do not share one clinic database. No real payments or clinical decisions are made.</p></div></div></div></section><section class="section soft" id="guided-demo"><div class="wrap"><div class="section-heading"><div>${tag('An interactive introduction')}<h2>Follow one small journey.</h2></div><p>Choose an example and move through its steps. This explains the workflow without creating real records or bookings.</p></div><div class="guide-layout"><div class="guide-choices" aria-label="Select a guided example"><button type="button" data-journey="record" aria-pressed="true">${icon('record')} Upload &amp; review a report ${arrow}</button><button type="button" data-journey="visit" aria-pressed="false">${icon('calendar')} Book &amp; complete a visit ${arrow}</button><button type="button" data-journey="task" aria-pressed="false">${icon('people')} Follow up a staff task ${arrow}</button><span class="small-text">Illustrative workflow · no patient data required</span></div><div class="guide-card"><div class="guide-progress"><span id="guide-position">Step 1 of 4</span><div id="guide-dots" aria-hidden="true"></div></div><div id="guide-content" aria-live="polite"><span class="eyebrow">Patient workspace</span><h3>Add a sample report</h3><p>Choose a supported PDF and enter its date and source. The app checks the file and looks for duplicates.</p><div class="guide-result"><span>Example result</span><strong>Original file kept with its source</strong></div></div><div class="guide-actions"><button type="button" class="button secondary" id="guide-prev" disabled>Previous</button><button type="button" class="button" id="guide-next">Next step ${arrow}</button></div></div></div></div></section>${video()}<section class="section"><div class="wrap narrow"><div class="center-heading">${tag('Before you explore')}<h2>A few helpful answers.</h2></div><div class="faq">${[['Do I need to install anything?','No. The website and hosted Flutter demonstration open in a browser. The ZIP also includes a standalone website file that opens by double-clicking it.'],['Does the demo use real patient records?','No. Use synthetic information only. Browser-local data is not a secure, shared hospital record.'],['Can I use every feature in shared mode?','No. The Node.js pilot supports selected workflows. Other actions are unavailable, and the local database is not automatically synchronized.'],['Is the AI a medical adviser?','No. Example summaries and connected report explanations are drafts. Live clinical AI and no-show risk scoring are not approved for operational use.'],['Will the app send an SMS or charge a bank card?','Not in the demonstrated scope. External delivery is incomplete and the local payment gateway is simulated. The shared pilot can record desk payments without processing a bank charge.'],['Can I use the app in Arabic?','The application includes Arabic and right-to-left layouts as well as English. Full human accessibility and language acceptance is still open. The narrow shared-pilot PDF renderer also needs an Arabic-capable replacement before claiming bilingual PDF delivery.']].map(([q,a])=>`<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</div></div></section>`;
-const contact = () => `${intro('Contact the team','Good ideas start<br>with a conversation.','Questions, feedback, or an idea for myhealth? We would like to hear from you.')}<section class="section compact-top"><div class="wrap contact-grid"><div><div class="contact-item">${icon('mail')}<h2>Email us</h2><a class="contact-email" href="mailto:${config.email}">${config.email}</a><button class="text-button" type="button" data-copy-email="${config.email}">Copy email address</button><span id="copy-status" role="status"></span></div><div class="contact-item"><h2>Based in Bahrain</h2><p>University of Bahrain<br>College of Information Technology</p></div><div class="contact-item"><h2>Stay connected</h2><span class="social-placeholder">${icon('linkedin')} LinkedIn profile coming soon</span><p class="small-text">Our custom website domain will be added when it is ready.</p></div><img class="contact-mascot" src="assets/ai-peek.png" alt="The myhealth guide saying hello" width="170" height="170" loading="lazy"></div><form class="contact-form" id="contact-form" data-email="${config.email}"><span class="eyebrow">Say hello</span><h2>What’s on your mind?</h2><p>This form prepares a message in your email app. You choose when to send it.</p><label for="contact-name">Your name</label><input id="contact-name" name="name" autocomplete="name" maxlength="100" required placeholder="Your name"><label for="contact-email">Your email</label><input id="contact-email" name="email" type="email" autocomplete="email" maxlength="200" required placeholder="you@example.com"><label for="contact-topic">What is your message about?</label><select id="contact-topic" name="topic"><option>General question</option><option>Website or app feedback</option><option>Project demonstration</option><option>Collaboration</option></select><label for="contact-message">Your message</label><textarea id="contact-message" name="message" rows="5" maxlength="4000" required placeholder="Tell us a little about your idea or question."></textarea><p class="small-text">Please keep medical records and personal health details out of this contact form.</p><button class="button" type="submit">Open email draft ${arrow}</button><p id="form-status" role="status" class="small-text"></p></form></div></section>`;
-module.exports = {home,about,services,features,demo,contact,featureList};
+
+module.exports = { home };

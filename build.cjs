@@ -1,9 +1,13 @@
 const fs=require('node:fs'),path=require('node:path');
-const {header,footer,esc}=require('./src/components.cjs'),content=require('./src/content.cjs'),details=require('./src/details.cjs');
+const {header,footer,esc}=require('./src/components.cjs');
+const {home}=require('./src/content.cjs');
 const root=__dirname,dist=path.join(root,'dist');
-const pages={index:{key:'home',title:'One place for your health',render:content.home},about:{key:'about',title:'Our story and team',render:content.about},services:{key:'services',title:'Solutions for patients and clinics',render:content.services},features:{key:'features',title:'Product features',render:content.features},demo:{key:'demo',title:'Explore the demo',render:content.demo},contact:{key:'contact',title:'Contact the team',render:content.contact},'project-details':{key:'details',title:'Project details and roadmap',render:details}};
-const team=require('./src/team.cjs');
-for(const member of team.members)pages[member.slug]={key:'about',title:member.name+' | '+member.roles.join(' & '),render:()=>team.profile(member.slug)};
+const title='One place for your health';
+const redirects={
+  about: 'about', services: 'solutions', features: 'features',
+  contact: 'contact', demo: 'demo', 'project-details': 'project-details',
+  ...Object.fromEntries(require('./src/team.cjs').members.map(member => [member.slug, member.slug])),
+};
 const teamStyleMarker='/* Team image hotspots and individual profiles. */';
 const css=fs.readFileSync(path.join(dist,'style.css'),'utf8').split(teamStyleMarker)[0].trimEnd()+'\n'+fs.readFileSync(path.join(root,'src/team.css'),'utf8'),js=fs.readFileSync(path.join(root,'src/client.js'),'utf8');fs.writeFileSync(path.join(dist,'style.css'),css);fs.writeFileSync(path.join(dist,'app.js'),js);
 const patientSource = name => fs.readFileSync(path.join(root, 'src', name), 'utf8');
@@ -33,20 +37,32 @@ const v={css:version(css),js:version(js),pcss:version(patientCss),pjs:version(pa
 // browsers cache images for hours, so the URL must change when the bytes do.
 const imageVersions=new Map();
 const withImageVersions=html=>html.replace(/(src=")(assets\/[^"?#]+\.(?:png|jpe?g|webp|svg))"/g,(m,pre,file)=>{if(!imageVersions.has(file)){const p=path.join(dist,file);imageVersions.set(file,fs.existsSync(p)?version(fs.readFileSync(p)):null);}const h=imageVersions.get(file);return h?`${pre}${file}?v=${h}"`:m;});
-const fragments={};
-for(const [file,p] of Object.entries(pages)){
- const body=`${header(p.key)}<main id="main">${p.render()}</main>${footer()}`;fragments[file]=body;const pageBody=withImageVersions(body);
- const patientAssets = file === 'index' ? `<link rel="stylesheet" href="patient-preview.css?v=${v.pcss}"><script src="patient-preview.js?v=${v.pjs}" defer></script>` : '';
- const html=`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${esc(p.title)} | myhealth</title><meta name="description" content="Explore myhealth: records, appointments, report explanations and clinic work in one University of Bahrain prototype."><meta name="theme-color" content="#102d51"><meta property="og:title" content="${esc(p.title)} | myhealth"><meta property="og:description" content="One place for your health. One clearer way to care."><meta property="og:type" content="website"><link rel="icon" href="assets/logo.png"><link rel="stylesheet" href="style.css?v=${v.css}"><script src="app.js?v=${v.js}" defer></script>${patientAssets}</head><body data-page="${p.key}">${pageBody}</body></html>\n`;
- fs.writeFileSync(path.join(dist,`${file}.html`),html);
+const body=`${header()}<main id="main">${home()}</main>${footer()}`;
+const html=`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${esc(title)} | myhealth</title><meta name="description" content="Explore myhealth: records, appointments, report explanations and clinic work in one University of Bahrain prototype."><meta name="theme-color" content="#102d51"><meta property="og:title" content="${esc(title)} | myhealth"><meta property="og:description" content="One place for your health. One clearer way to care."><meta property="og:type" content="website"><link rel="icon" href="assets/logo.png"><link rel="stylesheet" href="style.css?v=${v.css}"><link rel="stylesheet" href="patient-preview.css?v=${v.pcss}"><script src="app.js?v=${v.js}" defer></script><script src="patient-preview.js?v=${v.pjs}" defer></script></head><body data-page="home">${withImageVersions(body)}</body></html>\n`;
+fs.writeFileSync(path.join(dist,'index.html'),html);
+for(const [file, section] of Object.entries(redirects)){
+  const target=`index.html#${section}`;
+  fs.writeFileSync(path.join(dist,`${file}.html`),`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=${target}"><title>myhealth</title></head><body><a href="${target}">Continue to myhealth</a></body></html>\n`);
 }
-const assets={};for(const name of fs.readdirSync(path.join(dist,'assets'))){if(/\.(png|jpg|webp|svg)$/.test(name)){const ext=path.extname(name).slice(1);assets[`assets/${name}`]=`data:image/${ext==='svg'?'svg+xml':ext};base64,${fs.readFileSync(path.join(dist,'assets',name)).toString('base64')}`;}}
+const assets={};
+for(const [,file] of body.matchAll(/src="(assets\/[^"]+\.(?:png|jpg|webp|svg))"/g)){
+  if(assets[file])continue;
+  const ext=path.extname(file).slice(1);
+  assets[file]=`data:image/${ext==='svg'?'svg+xml':ext};base64,${fs.readFileSync(path.join(dist,file)).toString('base64')}`;
+}
 const downloads={};for(const name of ['project-report.txt','project-proposal.txt'])downloads['downloads/'+name]='data:text/plain;charset=utf-8;base64,'+fs.readFileSync(path.join(dist,'downloads',name)).toString('base64');
 const safeJSON=x=>JSON.stringify(x).replace(/</g,'\\u003c');
-const standaloneScript=`const pages=${safeJSON(fragments)},assets=${safeJSON(assets)},downloads=${safeJSON(downloads)},titles=${safeJSON(Object.fromEntries(Object.entries(pages).map(([k,p])=>[k,p.title])))};
-function renderStandalone(){const [page='index',anchor]=location.hash.slice(1).split('/');const key=pages[page]?page:'index';const website=document.getElementById('website');website.innerHTML=pages[key];document.title=titles[key]+' | myhealth';document.querySelectorAll('#website img').forEach(img=>{if(assets[img.getAttribute('src')])img.src=assets[img.getAttribute('src')]});document.querySelectorAll('#website a').forEach(a=>{const href=a.getAttribute('href');if(!href)return;if(downloads[href]){a.href=downloads[href];return}const [f,h]=href.split('#');if(f.endsWith('.html')&&pages[f.slice(0,-5)])a.href='#'+f.slice(0,-5)+(h?'/'+h:'');else if(href.startsWith('#'))a.href='#'+key+'/'+href.slice(1)});window.MyHealthSite.init(website);window.MyHealthPatient.init(website);if(anchor)requestAnimationFrame(()=>document.getElementById(anchor)?.scrollIntoView());else window.scrollTo(0,0)}
-window.addEventListener('hashchange',renderStandalone);document.addEventListener('DOMContentLoaded',renderStandalone);`;
+const standaloneScript=`const content=${safeJSON(body)},assets=${safeJSON(assets)},downloads=${safeJSON(downloads)};
+document.addEventListener('DOMContentLoaded', () => {
+  const website=document.getElementById('website');
+  website.innerHTML=content;
+  website.querySelectorAll('img').forEach(img=>{if(assets[img.getAttribute('src')])img.src=assets[img.getAttribute('src')]});
+  website.querySelectorAll('a[download]').forEach(link=>{if(downloads[link.getAttribute('href')])link.href=downloads[link.getAttribute('href')]});
+  window.MyHealthSite.init(website);
+  window.MyHealthPatient.init(website);
+  requestAnimationFrame(()=>document.getElementById(location.hash.slice(1))?.scrollIntoView());
+});`;
 fs.writeFileSync(path.join(root,'START-HERE.html'),`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>myhealth | Website preview</title><meta name="theme-color" content="#102d51"><style>${css}\n${patientCss}</style></head><body><div id="website"><p style="padding:30px">Opening myhealth… Enable JavaScript for this standalone preview, or open dist/index.html.</p></div><script>${js}</script><script>${patientJsStandalone}</script><script>${standaloneScript}</script></body></html>`);
-fs.writeFileSync(path.join(root,'src','page-manifest.json'),JSON.stringify(Object.fromEntries(Object.entries(pages).map(([k,p])=>[k,{key:p.key,title:p.title}])),null,2)+'\n');
-fs.writeFileSync(path.join(root,'src','rendered-pages.json'),JSON.stringify(fragments));
-console.log(`Built ${Object.keys(pages).length} complete HTML pages and START-HERE.html (${(fs.statSync(path.join(root,'START-HERE.html')).size/1024/1024).toFixed(2)} MB).`);
+fs.writeFileSync(path.join(root,'src','page-manifest.json'),JSON.stringify({index:{key:'home',title}},null,2)+'\n');
+fs.writeFileSync(path.join(root,'src','rendered-pages.json'),JSON.stringify({index:body}));
+console.log(`Built one website page, ${Object.keys(redirects).length} redirects, and START-HERE.html (${(fs.statSync(path.join(root,'START-HERE.html')).size/1024/1024).toFixed(2)} MB).`);
