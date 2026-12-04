@@ -731,7 +731,6 @@ const TEXT = {
     madeVerified: 'MyHealth checked this file’s fingerprint against the documents it has issued, then explained its own copy of the document — not text from your browser. The health status and safety wording come from what the document records, never from the AI.',
     madeDeepseek: ' DeepSeek reworded the summary from de-identified facts only (no names, IDs, codes, clinic or dates).',
     madeFixed: ' The wording is MyHealth’s fixed explanation; no AI was used for this answer.',
-    fromDocument: 'From your document',
     attach: 'Attach a document',
     demo: 'Try a demo document',
     verified: 'Verified MyHealth document',
@@ -751,7 +750,6 @@ const TEXT = {
     madeVerified: 'تحقق ماي هيلث من بصمة هذا الملف مقارنةً بالمستندات التي أصدرها، ثم شرح نسخته الخاصة من المستند — لا نصًا من متصفحك. تأتي حالة الصحة وعبارات السلامة مما يسجله المستند، وليس من الذكاء الاصطناعي.',
     madeDeepseek: ' أعاد DeepSeek صياغة الملخص من حقائق بلا هوية فقط (دون أسماء أو معرّفات أو رموز أو عيادة أو تواريخ).',
     madeFixed: ' هذه صياغة ماي هيلث الثابتة؛ لم يُستخدم الذكاء الاصطناعي في هذه الإجابة.',
-    fromDocument: 'من مستندك',
     attach: 'إرفاق مستند',
     demo: 'جرّب مستندًا تجريبيًا',
     verified: 'مستند موثّق من ماي هيلث',
@@ -938,7 +936,7 @@ function initPatientChat(root, config) {
     return a;
   }
   // The app's chat bubble (care_navigator_panel.dart _Bubble): source label,
-  // the text, quotes, note, "How this answer was made", the disclaimer, then
+  // the text, note, "How this answer was made", the disclaimer, then
   // the page buttons and Try again.
   function messageNode(m) {
     const lang = m.lang === 'ar' ? 'ar' : 'en';
@@ -959,21 +957,7 @@ function initPatientChat(root, config) {
       node.append(withIcon('span', 'mh-source', icon, lang === 'ar' ? ar : en));
     }
     node.append(el('p', null, m.text));
-    if (m.quotes?.length) {
-      node.append(el('p', 'mh-small', t.fromDocument));
-      for (const q of m.quotes) node.append(el('blockquote', 'mh-quote', q));
-    }
     if (m.note) node.append(el('p', 'mh-note', m.note));
-    if (m.evidence?.length) {
-      const details = el('details', 'mh-details');
-      details.append(el('summary', null, t.fromDocument));
-      for (const line of m.evidence) {
-        const q = el('blockquote', 'mh-quote', line);
-        q.dir = 'auto';
-        details.append(q);
-      }
-      node.append(details);
-    }
     if (m.details) {
       const details = el('details', 'mh-details');
       details.append(el('summary', null, t.howMade), el('p', null, m.details));
@@ -1258,13 +1242,12 @@ function initPatientChat(root, config) {
     const t = TEXT[r.lang];
     return {
       pending: false, channel: 'document', docKey: doc.key, lang: r.lang,
-      text: documentText(r), targets: r.targets, quotes: r.quotes,
+      text: documentText(r), targets: r.targets,
       // As in the app: the risk colour for emergencies and recorded urgent findings only.
       alert: r.emergency || (r.level === 'documented_urgent' && evidence),
       // As in the app: fixed replies, emergencies and refusals carry no label.
       label: r.source === 'deepseek' && r.status === 'success' ? 'deepseek' : undefined,
       disclaimer: ['success', 'navigation'].includes(r.status) ? r.disclaimer ?? undefined : undefined,
-      evidence: evidence ? doc.evidence : undefined,
       details: evidence ? t.madeVerified + (r.source === 'deepseek' ? t.madeDeepseek : t.madeFixed) : undefined
     };
   }
