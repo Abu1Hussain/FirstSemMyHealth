@@ -79,7 +79,7 @@ module.exports = () => `<section class="section" id="patient-preview" aria-label
   <div class="wrap app-preview-grid">
     <div class="app-preview-copy">
       <h2 id="patient-preview-title">See the patient app</h2>
-      <p>Scroll through real screens from MyHealth, then open the app and choose the Patient demo to try it yourself.</p>
+      <p>Browse the patient screens or open Care Navigator to try a sample report.</p>
       <div class="app-preview-controls" role="group" aria-label="Choose a patient screen">
         ${screens.map(([key, label], index) => `<button type="button" class="app-preview-tab" data-preview-screen="${key}" aria-pressed="${index === 0}" aria-controls="app-phone-screen">${label}</button>`).join('')}
       </div>

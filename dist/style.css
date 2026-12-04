@@ -32,6 +32,206 @@
 .video-feature .video-mascot{justify-self:start;max-width:240px;margin-bottom:12px;transform:rotate(-8deg)}
 @media(max-width:760px){.video-feature{grid-template-columns:1fr 1fr;gap:0 12px;padding:26px 14px 0}.video-center{grid-column:1/-1;grid-row:1;padding-bottom:10px}.video-feature .video-doctor{grid-row:2;grid-column:1}.video-feature .video-mascot{grid-row:2;grid-column:2}.video-center h3{font-size:29px}.video-kicker{font-size:14px;margin-bottom:14px}.video-frame{border-radius:14px}.video-feature .video-doctor{justify-self:center;max-width:135px;margin:6px 0 -30px}.video-feature .video-mascot{justify-self:center;max-width:135px;margin:6px 0 10px}.video-feature:before{width:420px;height:420px;top:-90px;left:calc(50% - 210px)}}
 @media(max-width:480px){.video-stage.has-feature{border-radius:18px}.video-feature{padding:22px 12px 0}.video-center .button{font-size:13px;min-height:44px;padding:11px 16px}}
+/* MyHealth landing page and compact footer. */
+.landing-hero {
+  overflow: hidden;
+  background: var(--navy);
+  color: var(--paper);
+}
+
+.landing-hero-inner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, .82fr);
+  align-items: center;
+  gap: clamp(32px, 6vw, 90px);
+  padding-block: clamp(54px, 8vw, 112px);
+}
+
+.landing-copy h1 {
+  margin: 0 0 20px;
+  color: var(--paper);
+  font-size: clamp(46px, 6.5vw, 94px);
+  line-height: 1;
+  letter-spacing: -.065em;
+}
+
+.landing-copy p {
+  max-width: 38ch;
+  margin: 0 0 30px;
+  color: var(--soft);
+  font-size: clamp(17px, 1.7vw, 22px);
+  line-height: 1.55;
+}
+
+.landing-copy .button-row {
+  align-items: center;
+  gap: 16px 24px;
+}
+
+.landing-preview-link {
+  color: var(--paper);
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+.landing-hero a:focus-visible {
+  outline-color: var(--teal);
+}
+
+.landing-screen {
+  position: relative;
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+  justify-items: end;
+  align-items: end;
+  min-width: 0;
+  height: clamp(320px, 35vw, 455px);
+  padding: 28px 30px 0;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--mint);
+}
+
+.landing-phone {
+  position: relative;
+  width: min(66%, 286px);
+  height: 100%;
+  min-height: 0;
+  margin-right: 12%;
+  object-fit: cover;
+  object-position: top;
+  border: 7px solid var(--ink);
+  border-bottom: 0;
+  border-radius: 24px 24px 0 0;
+  box-shadow: var(--shadow);
+}
+
+.landing-doctor,
+.landing-mascot {
+  position: absolute;
+}
+
+.landing-doctor {
+  z-index: 1;
+  bottom: 0;
+  left: 2%;
+  width: min(35%, 182px);
+}
+
+.landing-mascot {
+  right: 0;
+  bottom: 15%;
+  width: min(32%, 144px);
+}
+
+.landing-services {
+  padding-block: clamp(48px, 7vw, 84px);
+}
+
+.landing-services h2 {
+  margin-bottom: 30px;
+}
+
+.landing-service-list {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 28px clamp(26px, 4vw, 60px);
+}
+
+.landing-service-list article {
+  border-top: 1px solid var(--line);
+  padding-top: 22px;
+}
+
+.landing-service-list svg {
+  color: var(--teal-dark);
+}
+
+.landing-service-list h3 {
+  margin: 12px 0 6px;
+  font-size: 21px;
+}
+
+.landing-service-list p,
+.landing-project p {
+  margin: 0;
+}
+
+.landing-project {
+  border-block: 1px solid var(--line);
+  padding-block: clamp(36px, 5vw, 64px);
+}
+
+.landing-project-inner,
+.footer-main {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px 36px;
+}
+
+.landing-project h2 {
+  margin: 0 0 8px;
+  font-size: clamp(28px, 3vw, 38px);
+}
+
+.site-footer:has(.footer-main) {
+  padding-top: 34px;
+}
+
+.footer-main {
+  padding-bottom: 26px;
+}
+
+.footer-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 24px;
+}
+
+.footer-links a:hover,
+.footer-bottom a:hover {
+  text-decoration: underline;
+  text-underline-offset: .25em;
+}
+
+@media (min-width: 1101px) {
+  .nav-wrap nav a[href="demo.html"] {
+    display: none;
+  }
+}
+
+@media (max-width: 740px) {
+  .landing-hero-inner {
+    grid-template-columns: 1fr;
+    padding-block: 46px 34px;
+  }
+
+  .landing-screen {
+    height: 310px;
+    padding-inline: 12px;
+  }
+
+  .landing-phone {
+    width: min(64%, 248px);
+  }
+
+  .landing-doctor {
+    width: min(37%, 180px);
+  }
+}
+
+@media (max-width: 640px) {
+  .landing-service-list {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+
+  .landing-service-list article {
+    padding-top: 16px;
+  }
+}
 /* Team image hotspots and individual profiles. */
 .team-intro{display:grid;grid-template-columns:.9fr 1.1fr;gap:52px;align-items:center;margin-bottom:36px}
 .team-intro h2{max-width:520px}.team-hint{display:flex;gap:10px;align-items:center;font-size:14px;color:var(--teal-dark)}
