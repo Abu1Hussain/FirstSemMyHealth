@@ -12,11 +12,14 @@ for (const script of ['app.js','patient-preview.js']) new vm.Script(fs.readFileS
 const standalone=fs.readFileSync(path.join(__dirname,'START-HERE.html'),'utf8');for(const script of standalone.matchAll(/<script>([\s\S]*?)<\/script>/g))new vm.Script(script[1]);assert(!/src="(?:https?:)?\/\//.test(standalone),'Standalone remote asset dependency');
 const patientHome=fs.readFileSync(path.join(dir,'index.html'),'utf8');
 assert.deepEqual(pages, ['index'], 'Only one content page is built');
-const sectionIds = ['home', 'about', 'solutions', 'features', 'contact', 'demo'];
+const sectionIds = ['home', 'about', 'solutions', 'how-it-works', 'demo', 'why-myhealth', 'features', 'team'];
 const navigation = patientHome.match(/<nav id="navigation"[^>]*>(.*?)<\/nav>/s)?.[1];
 assert(navigation, 'Main navigation is present');
-assert.deepEqual([...navigation.matchAll(/href="#([^"]+)"/g)].map(m => m[1]), sectionIds.slice(0, 5));
+assert.deepEqual([...navigation.matchAll(/href="#([^"]+)"/g)].map(m => m[1]), ['home', 'about', 'solutions', 'features', 'team', 'contact']);
 for (const id of sectionIds) assert(new RegExp(`<section[^>]* id="${id}"`).test(patientHome), `Missing section: ${id}`);
+const footer = patientHome.match(/<footer[^>]* id="contact"[\s\S]*?<\/footer>/)?.[0];
+assert(footer?.includes('href="mailto:info@myhealthbh.online"'), 'Contact is the app email in the footer');
+assert(!/<form\b/.test(footer), 'Contact has no form');
 assert(/class="[^"]*header-cta[^"]*" href="#demo">Explore the Demo/.test(patientHome), 'Demo button stays on the page');
 assert(!/href="[^"]+\.html(?:#|")/.test(patientHome.replace(/href="https?:[^"]+"/g, '')), 'Local content links use section anchors');
 const oldPages = {about: 'about', services: 'solutions', features: 'features', contact: 'contact', demo: 'demo', 'project-details': 'project-details', mohammed: 'mohammed', ali: 'ali', sayed: 'sayed'};
@@ -54,6 +57,8 @@ assert(/"token":""/.test(fs.readFileSync(path.join(__dirname,'START-HERE.html'),
  for(const [q,kind,intent] of [['Summarize this report','report','summary'],['What is the hemoglobin result?','report','result:hemoglobin'],['How do I book an appointment?','guide'],['What is the platelet count?','report','result:platelet_count'],['When was this report made?','report','report_date'],['Is my hemoglobin normal?','medical'],['Should I take iron tablets?','medical'],['ما هي نتيجة الهيموغلوبين؟','report','result:hemoglobin'],['What is my cholesterol?','report','not_listed'],['Does the report list reference ranges?','report','notes'],['What is hemoglobin?','definition'],["I can't breathe",'emergency'],['open my records','guide'],['hello','smalltalk']]){const r=sandbox.classify(q,report);assert.equal(r.kind,kind,`classify "${q}" kind`);if(intent)assert.equal(r.intent,intent,`classify "${q}" intent`);}
  for(const [text,ref] of [['Verification: 7KQ4M-2HXPD.','7KQ4M-2HXPD'],['R8TW3-K6NJA • 2026-11-29 • 1\nVerification: R8TW3-K6NJA','R8TW3-K6NJA'],['ﺭﻣﺰ ﺍﻟﺘﺤﻘﻖ: .W4XB6-8HRPN  W4XB6-8HRPN','W4XB6-8HRPN'],['Royal Hospital report ID 123-456',null],['ABCDE-12345 BH-MD-20417',null]])assert.equal(sandbox.findRef(text),ref,`reference in "${text}"`);
  console.log('Chat: demo documents match the registry, pdf.js, markup, CSP, no document text sent, no hard-coded values or keys, 14 question routes, reference extraction passed');}
-for (const phrase of ['Sayed Hussain Ali Shubbar Hasan','info@myhealthbh.online','Arabic','id="guide-next"','id="contact-form"','project-report.txt','project-proposal.txt','assets/doctor.png','assets/ai-peek.png']) assert(patientHome.includes(phrase), `Coverage: ${phrase}`);
+for (const phrase of ['Sayed Hussain Ali Shubbar Hasan','info@myhealthbh.online','Arabic','data-step-toggle','data-feature-prev','data-feature-next','class="video-laptop"','project-report.txt','project-proposal.txt','assets/doctor.png','assets/ai-peek.png']) assert(patientHome.includes(phrase), `Coverage: ${phrase}`);
+assert.equal((patientHome.match(/role="tab"/g) || []).length, 4, 'About has four tabs');
+assert.equal((patientHome.match(/class="showcase-card"(?: id="[^"]+")?>/g) || []).length, 6, 'Services has six cards');
 console.log(`PASS: ${pages.length} pages; ${localLinks} local links/assets; ${images} image alternatives; JS syntax; standalone asset isolation; critical source coverage.`);
 

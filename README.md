@@ -15,11 +15,14 @@ The standalone file includes the styles, scripts, images, and project downloads.
 | Section | Purpose |
 | --- | --- |
 | Home | MyHealth introduction and app screenshot |
-| About | University project, team, and downloadable documents |
-| Solutions | Patient, care-team, and administrator workspaces |
-| Features | Appointments, records, Care Navigator, and language support |
-| Contact | Email and draft-email form |
-| Explore the Demo | Full app, interactive patient preview, guided examples, and video |
+| About | Vision, mission, purpose, name and logo, and downloadable documents |
+| Services | Appointments, records, report explanations, documents, family access, and messages |
+| How it works | A four-step overview of using MyHealth |
+| Explore the Demo | Full app, video walkthrough, and interactive patient preview |
+| Why choose MyHealth? | Three ways MyHealth supports everyday care |
+| Features | Carousel of app features |
+| Team | Group illustration and individual profiles |
+| Contact | App email in the footer |
 
 Old page URLs redirect to the corresponding sections of `index.html`.
 
@@ -27,11 +30,7 @@ Old page URLs redirect to the corresponding sections of `index.html`.
 
 **Explore the Demo** includes a YouTube walkthrough embedded from `youtube-nocookie.com`. The **Watch on YouTube** link opens the same video. Set `youtubeVideoId` in `src/config.cjs` to change the video. An MP4 set in `walkthroughVideo` takes priority.
 
-### Use your own MP4 instead
-
-In **Explore the Demo**, expand **Watch the video walkthrough**, then **Preview your own video**. Choose a file to play it locally. Reloading the page clears the preview.
-
-For the published website:
+### Use an MP4 instead
 
 1. Put the finished MP4 at `dist/assets/walkthrough.mp4`.
 2. Edit `src/config.cjs`: set `walkthroughVideo: 'assets/walkthrough.mp4'`.
@@ -53,7 +52,7 @@ node check.cjs
 - `src/config.cjs`: contact, links, walkthrough, review information.
 - `src/content.cjs`: main page content.
 - `src/components.cjs`: shared navigation, footer, video area, and components.
-- `src/client.js`: section navigation, guided demo, draft-email form, and video preview.
+- `src/client.js`: section navigation, About tabs, walkthrough steps, and feature carousel.
 - `dist/style.css`: responsive layout, colors, typography, reduced-motion and print rules.
 - `dist/assets/`: actual logo, app screenshots, supplied characters.
 - `docs/CONTENT-COVERAGE.md`: proposal/report/requirement-to-page map.

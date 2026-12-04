@@ -37,7 +37,7 @@ const v={css:version(css),js:version(js),pcss:version(patientCss),pjs:version(pa
 // browsers cache images for hours, so the URL must change when the bytes do.
 const imageVersions=new Map();
 const withImageVersions=html=>html.replace(/(src=")(assets\/[^"?#]+\.(?:png|jpe?g|webp|svg))"/g,(m,pre,file)=>{if(!imageVersions.has(file)){const p=path.join(dist,file);imageVersions.set(file,fs.existsSync(p)?version(fs.readFileSync(p)):null);}const h=imageVersions.get(file);return h?`${pre}${file}?v=${h}"`:m;});
-const body=`${header()}<main id="main">${home()}</main>${footer()}`;
+const body=`${header()}<main id="main">${home()}</main>${footer()}`.replace(/[ \t]+$/gm, '');
 const html=`<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${esc(title)} | myhealth</title><meta name="description" content="Explore myhealth: records, appointments, report explanations and clinic work in one University of Bahrain prototype."><meta name="theme-color" content="#102d51"><meta property="og:title" content="${esc(title)} | myhealth"><meta property="og:description" content="One place for your health. One clearer way to care."><meta property="og:type" content="website"><link rel="icon" href="assets/logo.png"><link rel="stylesheet" href="style.css?v=${v.css}"><link rel="stylesheet" href="patient-preview.css?v=${v.pcss}"><script src="app.js?v=${v.js}" defer></script><script src="patient-preview.js?v=${v.pjs}" defer></script></head><body data-page="home">${withImageVersions(body)}</body></html>\n`;
 fs.writeFileSync(path.join(dist,'index.html'),html);
 for(const [file, section] of Object.entries(redirects)){

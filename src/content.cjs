@@ -1,23 +1,42 @@
-const { config, esc, icon, arrow, video } = require('./components.cjs');
-const { members, hasImage } = require('./team.cjs');
+const { config, esc, icon, arrow, tag, video } = require('./components.cjs');
+const { members, hasImage, portrait } = require('./team.cjs');
 const patientPreview = require('./patient-preview.cjs');
 
-const solutions = [
-  ['people', 'Patients', 'Book visits and keep health information together.'],
-  ['record', 'Care teams', 'Review records, document visits, and manage follow-up work.'],
-  ['shield', 'Clinic administrators', 'Manage staff, departments, and clinic activity.'],
+const about = [
+  ['vision', 'Vision', 'Make healthcare easier to navigate', 'We want patients and care teams in Bahrain to find the information they need for each visit.'],
+  ['mission', 'Mission', 'Bring everyday care into one place', 'MyHealth connects appointments, health records, and clinic workflows in a bilingual app.'],
+  ['purpose', 'Purpose', 'Reduce the work of keeping track of care', 'The University of Bahrain project explores how patients can follow their care and how teams can coordinate visits.'],
+  ['identity', 'Name & Logo', 'MyHealth puts the patient first', 'The name reflects a personal view of health. The pulse in the logo connects that idea to everyday care.'],
+];
+
+const services = [
+  ['calendar', 'Book an appointment', 'Find a clinic or doctor and choose an available time.'],
+  ['record', 'Health records', 'See visits, medicines, and documents in one timeline.', 'records'],
+  ['spark', 'Explain a report', 'Use Care Navigator to understand a sample MyHealth report.'],
+  ['shield', 'Medical documents', 'Request supported documents and download issued copies.'],
+  ['people', 'Family access', 'See records for linked family members when they grant permission.'],
+  ['chat', 'Care team messages', 'Follow conversations with your care team.'],
+];
+
+const steps = [
+  ['Open MyHealth', 'Sign in, or choose Patient in the demo.'],
+  ['Choose a service', 'Book a visit, open your records, or select a report.'],
+  ['Review the details', 'Check your appointment, document, or report explanation.'],
+  ['Follow up', 'Return to MyHealth to review updates and next steps.'],
 ];
 
 const features = [
-  ['calendar', 'Appointments', 'Find a clinic or doctor and choose an available time.'],
-  ['record', 'Health records', 'See visits, medicines, and documents in one timeline.'],
-  ['spark', 'Care Navigator', 'Try a plain-language explanation of a sample MyHealth report.'],
-  ['globe', 'English and Arabic', 'Use the app in either language, with right-to-left layouts in Arabic.'],
+  ['spark', 'Care Navigator', 'Get plain-language explanations of sample MyHealth reports.'],
+  ['globe', 'English and Arabic', 'Switch languages with right-to-left layouts for Arabic.'],
+  ['plus', 'Adjustable display', 'Choose a text size and appearance that suit you.'],
+  ['people', 'Role-based workspaces', 'Explore dedicated patient, staff, and admin views.'],
+  ['shield', 'Document verification', 'Check whether MyHealth issued a supported document.'],
+  ['calendar', 'Appointment history', 'Find previous and upcoming visits in one place.'],
 ];
 
-const items = list => list.map(([glyph, title, copy]) => `
-  <article>
-    ${icon(glyph)}
+const cards = (entries, className) => entries.map(([glyph, title, copy, id]) => `
+  <article class="${className}"${id ? ` id="${id}"` : ''}>
+    <span class="showcase-icon">${icon(glyph)}</span>
     <h3>${title}</h3>
     <p>${copy}</p>
   </article>`).join('');
@@ -26,81 +45,139 @@ const home = () => `
   <section class="landing-hero" id="home" aria-labelledby="landing-title">
     <div class="wrap landing-hero-inner">
       <div class="landing-copy">
-        <h1 id="landing-title">Your health,<br>in one place.</h1>
+        ${tag('University of Bahrain project')}
+        <h1 id="landing-title">Your health,<br><em>in one place.</em></h1>
         <p>Book appointments, find your health records, and understand reports in plain language.</p>
         <div class="button-row">
-          <a class="button light" href="#demo">Explore the Demo ${arrow}</a>
-          <a class="landing-preview-link" href="#patient-preview">See the patient app</a>
+          <a class="button light" href="#solutions">Explore services ${arrow}</a>
+          <a class="landing-preview-link" href="#demo">${icon('play')} Watch the demo</a>
         </div>
       </div>
-      <div class="landing-screen">
-        <img class="landing-doctor" src="assets/doctor.png" alt="MyHealth’s doctor character in a white coat and red ghutra">
-        <img class="landing-phone" src="assets/patient-preview-home.png" alt="MyHealth patient home screen with appointment and report tools" width="390" height="1500" fetchpriority="high">
-        <img class="landing-mascot" src="assets/ai-peek.png" alt="MyHealth’s AI guide peeking in">
+      <div class="hero-device">
+        <figure class="app-laptop">
+          <img src="assets/staff.png" alt="MyHealth staff workspace displayed on a laptop" width="1440" height="1000" fetchpriority="high">
+        </figure>
+        <img class="hero-device-doctor" src="assets/doctor.png" alt="MyHealth’s doctor character" width="1132" height="1390">
+        <img class="hero-device-mascot" src="assets/ai-peek.png" alt="MyHealth’s AI guide" width="1254" height="1254">
       </div>
     </div>
   </section>
-  <section class="section onepage-section" id="about" aria-labelledby="about-title">
-    <div class="wrap onepage-about">
-      <div>
+  <section class="section showcase-section" id="about" aria-labelledby="about-title">
+    <div class="wrap about-narrow">
+      <div class="showcase-heading">
         <h2 id="about-title">About MyHealth</h2>
         <p>MyHealth is a University of Bahrain project that brings patient records, appointments, and clinic work into one app.</p>
-        <details id="team" class="onepage-disclosure">
-          <summary>Meet the team</summary>
-          <ul class="onepage-team">
-            ${members.map(member => `<li id="${member.slug}"><strong>${esc(member.fullName)}</strong><span>${esc(member.roles.join(' · '))}</span></li>`).join('')}
-          </ul>
-        </details>
-        <details id="project-details" class="onepage-disclosure">
-          <summary>Project documents</summary>
-          <div class="onepage-downloads">
-            <a class="text-link" href="downloads/project-proposal.txt" download>Project proposal ${arrow}</a>
-            <a class="text-link" href="downloads/project-report.txt" download>Project report ${arrow}</a>
-          </div>
-        </details>
       </div>
-      ${hasImage() ? '<img class="onepage-team-image" src="assets/team.png" alt="Illustration of the three MyHealth team members" loading="lazy">' : ''}
+      <div class="about-tabs" role="tablist" aria-label="About MyHealth">
+        ${about.map(([id, label], index) => `<button type="button" id="tab-${id}" role="tab" aria-controls="about-${id}" aria-selected="${index === 0}"${index ? ' tabindex="-1"' : ''}>${esc(label)}</button>`).join('')}
+      </div>
+      ${about.map(([id, , title, copy], index) => `
+        <div class="about-panel" id="about-${id}" role="tabpanel" aria-labelledby="tab-${id}" tabindex="0"${index ? ' hidden' : ''}>
+          ${id === 'identity' ? '<img src="assets/logo.png" width="52" height="52" alt="MyHealth logo">' : ''}
+          <h3>${title}</h3>
+          <p>${copy}</p>
+        </div>`).join('')}
+      <details class="project-downloads" id="project-details">
+        <summary>Project documents</summary>
+        <div>
+          <a class="text-link" href="downloads/project-proposal.txt" download>Project proposal ${arrow}</a>
+          <a class="text-link" href="downloads/project-report.txt" download>Project report ${arrow}</a>
+        </div>
+      </details>
     </div>
   </section>
-  <section class="section soft onepage-section" id="solutions" aria-labelledby="solutions-title">
+  <section class="section soft showcase-section" id="solutions" aria-labelledby="solutions-title">
     <div class="wrap" id="workspaces">
-      <h2 id="solutions-title">Solutions</h2>
-      <div class="landing-service-list">${items(solutions)}</div>
+      <div class="showcase-heading">
+        <h2 id="solutions-title">MyHealth services</h2>
+      </div>
+      <div class="service-card-grid">${cards(services, 'showcase-card')}</div>
     </div>
   </section>
-  <section class="section onepage-section" id="features" aria-labelledby="features-title">
-    <div class="wrap" id="records">
-      <h2 id="features-title">Features</h2>
-      <div class="landing-service-list onepage-features">${items(features)}</div>
+  <section class="section showcase-section" id="how-it-works" aria-labelledby="how-title">
+    <div class="wrap showcase-split" id="guided-demo">
+      <div class="showcase-illustration how-art">
+        <img src="assets/doctor.png" alt="" width="1132" height="1390" loading="lazy">
+      </div>
+      <div class="how-content" data-step-demo>
+        <h2 id="how-title">How it works</h2>
+        <p>Follow a typical visit in MyHealth.</p>
+        <ol class="how-steps">
+          ${steps.map(([title, copy]) => `<li><div><h3>${title}</h3><p>${copy}</p></div></li>`).join('')}
+        </ol>
+        <button class="text-button" type="button" data-step-toggle hidden>Pause steps</button>
+      </div>
     </div>
   </section>
-  <section class="section soft onepage-section" id="contact" aria-labelledby="contact-title">
-    <div class="wrap">
-      <h2 id="contact-title">Contact</h2>
-      <p>Have a question or feedback about MyHealth?</p>
-      <a class="text-link" href="mailto:${config.email}">${config.email} ${arrow}</a>
-      <details class="onepage-disclosure onepage-form">
-        <summary>Write a message</summary>
-        <form class="contact-form" id="contact-form" data-email="${config.email}"><p>This form prepares a message in your email app. You choose when to send it.</p><label for="contact-name">Your name</label><input id="contact-name" name="name" autocomplete="name" maxlength="100" required placeholder="Your name"><label for="contact-email">Your email</label><input id="contact-email" name="email" type="email" autocomplete="email" maxlength="200" required placeholder="you@example.com"><label for="contact-topic">What is your message about?</label><select id="contact-topic" name="topic"><option>General question</option><option>Website or app feedback</option><option>Project demonstration</option><option>Collaboration</option></select><label for="contact-message">Your message</label><textarea id="contact-message" name="message" rows="5" maxlength="4000" required placeholder="Tell us a little about your idea or question."></textarea><p class="small-text">Please keep medical records and personal health details out of this contact form.</p><button class="button" type="submit">Open email draft ${arrow}</button><p id="form-status" role="status" class="small-text"></p></form>
-      </details>
+  <section class="section soft showcase-section" id="demo" aria-labelledby="demo-title">
+    <div class="wrap showcase-split demo-split" id="walkthrough">
+      <div>
+        <h2 id="demo-title">Explore the Demo</h2>
+        <p>Watch MyHealth in action or try it yourself with sample data.</p>
+        <div class="button-row">
+          <a class="button" href="${config.demo}" target="_blank" rel="noopener noreferrer">Open the full app ${arrow}</a>
+          <a class="text-link" href="#patient-preview">See the patient app</a>
+        </div>
+      </div>
+      ${video()}
+    </div>
+    <details class="wrap preview-disclosure">
+      <summary>Interactive patient preview and Care Navigator</summary>
+      ${patientPreview()}
+    </details>
+  </section>
+  <section class="section showcase-section" id="why-myhealth" aria-labelledby="why-title">
+    <div class="wrap showcase-split">
+      <div class="showcase-illustration why-art">
+        <img src="assets/ai-guide.png" alt="" width="1254" height="1254" loading="lazy">
+      </div>
+      <div>
+        <h2 id="why-title">Why choose MyHealth?</h2>
+        <p>Built in Bahrain for patients and the teams who care for them.</p>
+        <ul class="why-list">
+          <li><span class="showcase-icon">${icon('record')}</span>Appointments and records in one place</li>
+          <li><span class="showcase-icon">${icon('chat')}</span>Plain-language support for reports</li>
+          <li><span class="showcase-icon">${icon('globe')}</span>English and Arabic throughout the app</li>
+        </ul>
+      </div>
     </div>
   </section>
-  <section class="section onepage-section onepage-demo" id="demo" aria-labelledby="demo-title">
-    <div class="wrap">
-      <h2 id="demo-title">Explore the Demo</h2>
-      <p>Try MyHealth with sample data as a patient, staff member, or administrator.</p>
-      <a class="button" href="${config.demo}" target="_blank" rel="noopener noreferrer">Open the full app ${arrow}</a>
+  <section class="section soft showcase-section" id="features" aria-labelledby="features-title">
+    <div class="wrap" data-features-carousel>
+      <div class="showcase-heading">
+        <h2 id="features-title">MyHealth features</h2>
+      </div>
+      <div class="feature-carousel">
+        <button type="button" class="feature-arrow" data-feature-prev aria-label="Previous features" aria-controls="feature-track" hidden>‹</button>
+        <div class="feature-track" id="feature-track" tabindex="0" role="region" aria-label="MyHealth feature cards">
+          ${cards(features, 'showcase-card feature-card')}
+        </div>
+        <button type="button" class="feature-arrow" data-feature-next aria-label="Next features" aria-controls="feature-track" hidden>›</button>
+      </div>
+      <progress class="feature-progress" value="0" max="100" aria-label="Position in feature cards" hidden></progress>
     </div>
-    ${patientPreview()}
+  </section>
+  <section class="section showcase-section" id="team" aria-labelledby="team-title">
     <div class="wrap">
-      <details class="onepage-disclosure" id="guided-demo">
-        <summary>Try a guided example</summary>
-        <div class="guide-layout"><div class="guide-choices" aria-label="Select a guided example"><button type="button" data-journey="record" aria-pressed="true">${icon('record')} Upload &amp; review a report ${arrow}</button><button type="button" data-journey="visit" aria-pressed="false">${icon('calendar')} Book &amp; complete a visit ${arrow}</button><button type="button" data-journey="task" aria-pressed="false">${icon('people')} Follow up a staff task ${arrow}</button><span class="small-text">Illustrative workflow · no patient data required</span></div><div class="guide-card"><div class="guide-progress"><span id="guide-position">Step 1 of 4</span><div id="guide-dots" aria-hidden="true"></div></div><div id="guide-content" aria-live="polite"><span class="eyebrow">Patient workspace</span><h3>Add a sample report</h3><p>Choose a supported PDF and enter its date and source. The app checks the file and looks for duplicates.</p><div class="guide-result"><span>Example result</span><strong>Original file kept with its source</strong></div></div><div class="guide-actions"><button type="button" class="button secondary" id="guide-prev" disabled>Previous</button><button type="button" class="button" id="guide-next">Next step ${arrow}</button></div></div></div>
-      </details>
-      <details class="onepage-disclosure" id="walkthrough">
-        <summary>Watch the video walkthrough</summary>
-        ${video()}
-      </details>
+      <div class="showcase-split team-overview">
+        <div>
+          <h2 id="team-title">Meet the MyHealth team</h2>
+          <p>Three University of Bahrain students working together on healthcare software.</p>
+        </div>
+        ${hasImage() ? '<img class="showcase-team-image" src="assets/team.png" alt="The three illustrated MyHealth team members" width="1448" height="1086" loading="lazy">' : ''}
+      </div>
+      <div class="showcase-team-cards">
+        ${members.map(member => `
+          <details class="showcase-card team-card" id="${member.slug}">
+            <summary>
+              ${portrait(member)}
+              <strong>${esc(member.fullName)}</strong>
+              <span>${esc(member.roles.join(' · '))}</span>
+              <span class="team-profile-link">View profile ${arrow}</span>
+            </summary>
+            <p>${esc(member.bio)}</p>
+          </details>`).join('')}
+      </div>
     </div>
   </section>`;
 

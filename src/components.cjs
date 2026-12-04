@@ -18,17 +18,19 @@ const iconPaths = {
 const icon = name => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${iconPaths[name]||iconPaths.plus}</svg>`;
 const arrow = icon('arrow');
 const brand = () => '<a class="brand" href="#home" aria-label="myhealth home"><img src="assets/logo.png" width="42" height="42" alt=""><span>myhealth<span class="brand-dot">.</span></span></a>';
-const nav = [['home','Home'],['about','About'],['solutions','Solutions'],['features','Features'],['contact','Contact']];
+const nav = [['home','Home'],['about','About'],['solutions','Services'],['features','Features'],['team','Team'],['contact','Contact']];
 const header = () => `<a class="skip" href="#main">Skip to content</a><header class="site-header"><div class="wrap nav-wrap">${brand()}<button class="menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="navigation">Menu <span>☰</span></button><nav id="navigation" aria-label="Main navigation">${nav.map(([id,title])=>`<a href="#${id}" ${id==='home'?'aria-current="location"':''}>${title}</a>`).join('')}</nav><a class="button small header-cta" href="#demo">Explore the Demo ${arrow}</a></div></header>`;
-const footer = () => `<footer class="site-footer">
+const footer = () => `<footer class="site-footer showcase-footer" id="contact" aria-labelledby="contact-title">
   <div class="wrap">
     <div class="footer-main">
       ${brand()}
-      <div class="footer-links">
-        <a href="#features">Features</a>
-        <a href="#project-details">Project documents</a>
-        <a href="#walkthrough">Video walkthrough</a>
-        <a href="#contact">Contact</a>
+      <div class="showcase-footer-links">
+        <h2>Quick links</h2>
+        ${nav.filter(([id]) => id !== 'contact').map(([id, title]) => `<a href="#${id}">${title}</a>`).join('')}
+      </div>
+      <div class="showcase-footer-email">
+        <h2 id="contact-title">Contact</h2>
+        <a href="mailto:${config.email}">${icon('mail')} ${config.email}</a>
       </div>
     </div>
     <div class="footer-bottom">
@@ -40,5 +42,22 @@ const tag = text => `<span class="eyebrow">${text}</span>`;
 const intro = (eyebrow,title,desc) => `<section class="page-intro"><div class="wrap">${tag(eyebrow)}<h1>${title}</h1><p class="lead">${desc}</p></div></section>`;
 const checklist = items => `<ul class="checklist">${items.map(x=>`<li>${icon('check')}<span>${x}</span></li>`).join('')}</ul>`;
 const cta = () => `<section class="section"><div class="wrap"><div class="cta"><div>${tag('Your next step')}<h2>See how it all<br>comes together.</h2><p>Explore the patient, care team, and clinic experiences.</p><a class="button light" href="demo.html">Take a look inside ${arrow}</a></div><img src="assets/ai-guide.png" alt="The myhealth AI guide waving" width="320" height="320" loading="lazy"></div></div></section>`;
-const video = () => `<section class="onepage-video"><div><div class="video-stage${!config.walkthroughVideo&&config.youtubeVideoId?' has-feature':''}" data-video-stage>${config.walkthroughVideo?`<video controls playsinline preload="metadata" aria-label="myhealth walkthrough"><source src="${esc(config.walkthroughVideo)}" type="video/mp4">${config.walkthroughCaptions?`<track kind="captions" src="${esc(config.walkthroughCaptions)}" srclang="en" label="English" default>`:''}Your browser does not support video playback.</video>`:config.youtubeVideoId?`<div class="video-feature"><img class="video-doctor" src="assets/doctor.png" alt="" width="270" height="333" loading="lazy"><div class="video-center"><h3>Meet myhealth</h3><p class="video-kicker">Watch the MyHealth demo</p><div class="video-frame"><iframe src="https://www.youtube-nocookie.com/embed/${esc(config.youtubeVideoId)}?rel=0" title="MyHealth demo video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="accelerometer; clipboard-write; encrypted-media; gyroscope; picture-in-picture; fullscreen" allowfullscreen></iframe></div><a class="video-youtube-link" href="https://youtu.be/${esc(config.youtubeVideoId)}" target="_blank" rel="noopener noreferrer">${icon('play')} Watch on YouTube <span class="sr-only">(opens in a new tab)</span></a><a href="${config.demo}" class="button light" target="_blank" rel="noopener noreferrer">Try the app today ${arrow}</a></div><img class="video-mascot" src="assets/ai-guide.png" alt="" width="250" height="250" loading="lazy"></div>`:`<div class="video-placeholder"><img class="video-doctor" src="assets/doctor.png" alt="" width="270" height="333" loading="lazy"><div class="video-title"><span class="play-disc">${icon('play')}</span><h3>Meet myhealth</h3><p>The video walkthrough is coming soon.</p><a href="${config.demo}" class="button light" target="_blank" rel="noopener noreferrer">Try the app today ${arrow}</a></div><img class="video-mascot" src="assets/ai-guide.png" alt="" width="250" height="250" loading="lazy"></div>`}</div><div class="video-caption"><span>Patient → Care team → Clinic management</span><details class="video-local"><summary>Preview your own video</summary><div><label>Choose a video from your device<input type="file" accept="video/*" data-video-file></label><p class="small-text">Plays here only. It is not uploaded or saved to the website.</p><p data-video-status role="status"></p><button class="text-button" data-video-reset type="button" hidden>Remove preview</button></div></details></div></div></section>`;
+const video = () => {
+  const player = config.walkthroughVideo
+    ? `<video controls playsinline preload="metadata" aria-label="MyHealth walkthrough">
+        <source src="${esc(config.walkthroughVideo)}" type="video/mp4">
+        ${config.walkthroughCaptions ? `<track kind="captions" src="${esc(config.walkthroughCaptions)}" srclang="en" label="English" default>` : ''}
+      </video>`
+    : config.youtubeVideoId
+      ? `<iframe src="https://www.youtube-nocookie.com/embed/${esc(config.youtubeVideoId)}?rel=0" title="MyHealth demo video" loading="lazy" referrerpolicy="strict-origin-when-cross-origin" allow="encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe>`
+      : '<p class="video-coming-soon">Video walkthrough coming soon.</p>';
+  return `<div class="showcase-video">
+    <div class="video-devices">
+      <div class="video-laptop">${player}</div>
+      <div class="video-phone" aria-hidden="true"><img src="assets/patient-preview-home.png" alt="" width="390" height="1500" loading="lazy"></div>
+    </div>
+    ${!config.walkthroughVideo && config.youtubeVideoId ? `<a class="text-link video-fallback" href="https://youtu.be/${esc(config.youtubeVideoId)}" target="_blank" rel="noopener noreferrer">Watch on YouTube ${arrow}</a>` : ''}
+  </div>`;
+};
+
 module.exports = {config,esc,icon,arrow,brand,nav,header,footer,tag,intro,checklist,cta,video};
