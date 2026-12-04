@@ -17,7 +17,7 @@ const icons = {
   send: '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="M3.4 20.4 20.9 12 3.4 3.6 3.4 10.1 15.9 12 3.4 13.9z"/></svg>',
   summarize: svg('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16h4"/>')
 };
-const sample = config.sampleReport;
+const demos = config.demoDocuments;
 
 // The website version of the app's Care Navigator panel (care_navigator_panel.dart).
 const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="mh-chat-title" hidden>
@@ -36,6 +36,8 @@ const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="
         <div class="mh-doc" data-doc hidden>
           ${icons.doc}
           <span class="mh-doc-title" data-doc-title></span>
+          <label class="sr-only" for="mh-doc-switch">Choose the document to discuss</label>
+          <select id="mh-doc-switch" class="mh-doc-switch" data-doc-switch hidden></select>
           <a class="mh-doc-link" data-doc-view href="#" target="_blank" rel="noopener" hidden>View original<span class="sr-only"> (opens in a new tab)</span></a>
           <button type="button" class="mh-icon-button mh-doc-leave" data-doc-leave aria-label="Leave this document" title="Leave this document">${icons.close}</button>
         </div>
@@ -48,10 +50,16 @@ const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="
           </div>
           <p class="mh-attach-status" data-attach-status aria-live="polite"></p>
           <div class="mh-progress" data-attach-progress hidden><span></span></div>
-          <button type="button" class="mh-summarize" data-attach-summarize hidden>${icons.summarize}<span>Summarize</span></button>
+          <button type="button" class="mh-summarize" data-attach-summarize hidden>${icons.summarize}<span>Explain</span></button>
+        </div>
+        <div class="mh-demo" id="mh-demo-list" data-demo-list role="group" aria-label="MyHealth demo documents (fictional)" hidden>
+          <p class="mh-demo-note">Fictional documents issued by MyHealth for the demo account. Pick one to see how it is checked and explained.</p>
+          <div class="mh-demo-grid">
+            ${demos.list.map(d => `<button type="button" data-demo-file="${esc(d.file)}">${icons.doc}<span>${esc(d.label)}</span></button>`).join('')}
+          </div>
         </div>
         <div class="mh-suggest" data-chat-suggest role="group" aria-label="Suggestions">
-          <button type="button" data-attach-sample>Attach the sample report</button>
+          <button type="button" data-demo-open aria-expanded="false" aria-controls="mh-demo-list">Try a MyHealth demo document</button>
           <button type="button" data-question="How do I book an appointment?">How do I book an appointment?</button>
         </div>
         <form class="mh-form" data-chat-form>
@@ -61,7 +69,7 @@ const chat = () => `<section id="patient-chat" class="mh-chat" aria-labelledby="
           <textarea id="mh-input" rows="1" maxlength="1000" enterkeyhint="send" autocomplete="off" placeholder="Ask about the app…"></textarea>
           <button type="submit" class="mh-send" data-chat-send aria-label="Send">${icons.send}</button>
         </form>
-        <p class="mh-foot">Not medical advice · Files are read in your browser and never uploaded; names and IDs are removed before text goes to MyHealth AI (DeepSeek). <a href="${esc(sample.path)}" target="_blank" rel="noopener">Sample report (PDF)</a></p>
+        <p class="mh-foot">Not medical advice · Only documents issued by MyHealth are explained. Your file stays in your browser: only its fingerprint is sent to check it, and names, IDs and dates never reach DeepSeek.</p>
         <p class="sr-only" role="status" aria-live="polite" data-chat-announce></p>
       </div>
     </section>`;

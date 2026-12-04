@@ -3,17 +3,22 @@
 // The website version of the MyHealth app's Care Navigator for a signed-in
 // patient (lib/features/ai_chat/application/care_navigator.dart and
 // presentation/care_navigator_panel.dart in Meftah7/myhealthcare_v2): the same
-// panel, the same routing and the same MyHealth AI gateway endpoints.
+// panel, the same routing and the same MyHealth AI gateway.
 //
-//   - The paperclip attaches a PDF, Word (.docx) or text file, read in the
-//     browser (patient-documents.js). "Attach the sample report" attaches the
-//     bundled fictional sample the same way. Summarize starts the conversation
-//     about it; the original file never leaves the browser.
+//   - Only documents MyHealth issued are explained. The paperclip (or a demo
+//     document) attaches a file; the browser computes its SHA-256 fingerprint
+//     and reads the printed verification code, and MyHealth AI checks both
+//     against the documents MyHealth has issued. The file and its text never
+//     leave the browser. Anything else gets MyHealth's fixed refusal.
+//   - A verified document is explained from MyHealth's own copy, in sections
+//     ("What does your document say?", "Am I in danger?", …) with a health
+//     status the gateway sets from the document's recorded flags, and page
+//     buttons the gateway checked. Follow-up questions stay with that document;
+//     several documents can be open, one at a time.
 //   - Emergencies, the privacy question and a plain "open X" are answered at once.
-//   - With a document: "summarize" → document summary; app questions → the open
-//     conversation; anything else → a lookup in the document (answers quote it).
 //   - Without a document: MyHealth AI's open conversation (DeepSeek).
-//   - When the gateway cannot be reached, answers are made on this device and labelled.
+//   - When the gateway cannot be reached, app help is answered on this device
+//     and labelled; documents cannot be checked, so they are not explained.
 
 const APP_ACTIONS = {
   book_appointment: { route: '/patient/book', en: 'Book an Appointment', ar: 'احجز موعدًا' },
@@ -24,11 +29,13 @@ const APP_ACTIONS = {
   open_medications: { route: '/patient/timeline?view=medications', en: 'Open Medications', ar: 'فتح الأدوية' },
   open_sick_leave: { route: '/patient/timeline/documents', en: 'Open Documents', ar: 'فتح المستندات' },
   open_payments: { route: '/patient/home/billing', en: 'Open payments', ar: 'فتح المدفوعات' },
-  open_profile: { route: '/patient/settings', en: 'Open My Profile', ar: 'فتح ملفي الشخصي' }
+  open_profile: { route: '/patient/settings', en: 'Open My Profile', ar: 'فتح ملفي الشخصي' },
+  patient_emergency: { route: '/patient/home/emergency', en: 'Emergency services', ar: 'خدمات الطوارئ' }
 };
 
 // Patient pages MyHealth AI may offer (navigation_routes in the app's
-// assets/ai/myhealth_ai_knowledge.json). The gateway sends the button label.
+// assets/ai/myhealth_ai_knowledge.json). The gateway sends the button label;
+// a target that is not listed here is never shown.
 const TARGET_ROUTES = {
   policy_terms: '/policies/terms', policy_privacy: '/policies/privacy',
   patient_home: '/patient/home', open_appointments: '/patient/book', book_appointment: '/patient/book',
@@ -63,50 +70,46 @@ const NAV_TEXT = {
 
 const TEXT = {
   en: {
-    welcome: 'Hi! Ask me how to find something in the app, or attach a document (PDF, Word or text) to get a short summary.',
+    welcome: 'Hi! Ask me how to find something in MyHealth, or attach a document issued by MyHealth and I’ll explain it in simple words. No document to hand? Try one of the demo documents.',
     emergency: 'If this is an emergency, call your local emergency number now (999 in Bahrain) or go to the nearest emergency department. This assistant cannot help in an emergency.',
     medical: 'I can help you understand what is written in your medical report, but I cannot provide medical advice. Please contact a healthcare professional for further assistance.',
-    privacy: 'Your message and the recent conversation go to MyHealth AI, which removes names, IDs, phone numbers, emails and similar details before asking DeepSeek. An attached file is read in your browser and never uploaded; for a summary or a question about it, only its text is sent, with identifiers removed first.',
-    fallback: 'I can help you book or manage appointments, find your records and documents, message your doctor, change settings, or summarize a document you attach. What would you like to do?',
-    noReport: 'Tap the attachment button and choose a document (PDF, Word or text), then tap Summarize.',
-    notFound: 'I couldn’t find that information in this document.',
-    notListed: t => `This sample report does not list ${t}.`,
-    lists: list => `It lists: ${list}.`,
+    privacy: 'Your message and the recent conversation go to MyHealth AI, which removes names, IDs, phone numbers, emails and similar details before asking DeepSeek. An attached document stays in your browser: only its fingerprint (SHA-256) and the verification code printed on it are sent, so MyHealth can check that it issued it. The explanation comes from MyHealth’s own copy of the document, and DeepSeek sees only de-identified facts — never names, IDs, codes, the clinic or dates.',
+    fallback: 'I can help you book or manage appointments, find your records and documents, message your doctor, change settings, or explain a document issued by MyHealth. What would you like to do?',
+    noReport: 'Tap the attachment button and choose a document issued by MyHealth, or try one of the demo documents below.',
     guideDown: 'MyHealth AI is not available for this answer. Try again.',
+    cantCheck: 'MyHealth AI can’t check documents right now, so I can’t explain this one. Only documents MyHealth has verified are explained. Try again in a moment.',
     offlineNote: reason => `${reason} This answer was made on this device.`,
-    partial: 'This summary covers only part of the document.',
-    fromDocument: 'From your document:',
-    liveDisclaimer: 'AI summary of what the document says — not medical advice.',
     howMade: 'How this answer was made',
-    madeDocument: 'MyHealth read the document on your device and removed names, patient and document IDs, profile details such as conditions and current medications, phone numbers, emails, addresses and some dates. It sent the remaining text to DeepSeek to make this answer. The original file was not sent. Medical details in the text may remain.',
-    madeLocal: 'MyHealth reads documents locally. It does not send files or results to DeepSeek.',
-    states: 'The document states',
-    noValues: 'I could not reliably match any values to a supported test. Review the text in the original document.',
+    madeVerified: 'MyHealth checked this file’s fingerprint against the documents it has issued, then explained its own copy of the document — not text from your browser. The health status and safety wording come from what the document records, never from the AI.',
+    madeDeepseek: ' DeepSeek reworded the summary from de-identified facts only (no names, IDs, codes, clinic or dates).',
+    madeFixed: ' The wording is MyHealth’s fixed explanation; no AI was used for this answer.',
+    fromDocument: 'From your document',
     attach: 'Attach a document',
-    appNote: 'Opens the MyHealth demo app. Choose the Patient demo to continue.'
+    demo: 'Try a demo document',
+    verified: 'Verified MyHealth document',
+    appNote: 'Opens the MyHealth demo app. Choose the Patient demo to continue.',
+    levels: { documented_normal: 'Recorded as normal', documented_concern: 'Concern recorded', documented_urgent: 'Urgent finding recorded', insufficient_information: 'Not enough information' }
   },
   ar: {
-    welcome: 'مرحبًا! اسألني عن طريقة الوصول إلى أي شيء في التطبيق، أو أرفق مستندًا (PDF أو Word أو نص) للحصول على ملخص قصير.',
+    welcome: 'مرحبًا! اسألني عن طريقة الوصول إلى أي شيء في ماي هيلث، أو أرفق مستندًا صادرًا عن ماي هيلث وسأشرحه لك بكلمات بسيطة.',
     emergency: 'إذا كانت هذه حالة طارئة، اتصل برقم الطوارئ المحلي الآن (999 في البحرين) أو توجّه إلى أقرب قسم طوارئ. لا يستطيع هذا المساعد المساعدة في حالات الطوارئ.',
     medical: 'يمكنني مساعدتك في فهم ما هو مكتوب في تقريرك الطبي، لكن لا يمكنني تقديم نصيحة طبية. يرجى التواصل مع مختص رعاية صحية لمزيد من المساعدة.',
-    privacy: 'تُرسل رسالتك والمحادثة الأخيرة إلى مساعد ماي هيلث الذكي، الذي يحذف الأسماء والمعرّفات وأرقام الهواتف والبريد الإلكتروني وما شابهها قبل سؤال DeepSeek. يُقرأ الملف المرفق في متصفحك ولا يُرفع أبدًا؛ وعند طلب ملخص أو سؤال عنه يُرسل نصه فقط بعد حذف المعرّفات.',
-    fallback: 'يمكنني مساعدتك في حجز المواعيد وإدارتها، والعثور على سجلاتك ومستنداتك، ومراسلة طبيبك، وتغيير الإعدادات، أو تلخيص مستند ترفقه. ماذا تريد أن تفعل؟',
-    noReport: 'اضغط زر الإرفاق واختر مستندًا (PDF أو Word أو ملفًا نصيًا)، ثم اضغط «لخّص».',
-    notFound: 'لم أجد هذه المعلومة في هذا المستند.',
-    notListed: t => `لا يذكر تقرير العينة ${t}.`,
-    lists: list => `يذكر: ${list}.`,
+    privacy: 'تُرسل رسالتك والمحادثة الأخيرة إلى مساعد ماي هيلث الذكي، الذي يحذف الأسماء والمعرّفات وأرقام الهواتف والبريد الإلكتروني وما شابهها قبل سؤال DeepSeek. يبقى المستند المرفق في متصفحك: تُرسل بصمته (SHA-256) ورمز التحقق المطبوع عليه فقط، ليتأكد ماي هيلث أنه أصدره. يأتي الشرح من نسخة ماي هيلث نفسها، ولا يرى DeepSeek إلا حقائق بلا هوية — دون أسماء أو معرّفات أو رموز أو اسم العيادة أو تواريخ.',
+    fallback: 'يمكنني مساعدتك في حجز المواعيد وإدارتها، والعثور على سجلاتك ومستنداتك، ومراسلة طبيبك، وتغيير الإعدادات، أو شرح مستند صادر عن ماي هيلث. ماذا تريد أن تفعل؟',
+    noReport: 'اضغط زر الإرفاق واختر مستندًا صادرًا عن ماي هيلث، أو جرّب أحد المستندات التجريبية.',
     guideDown: 'مساعد ماي هيلث الذكي غير متاح لهذه الإجابة. حاول مرة أخرى.',
+    cantCheck: 'لا يستطيع مساعد ماي هيلث التحقق من المستندات الآن، لذلك لا يمكنني شرح هذا المستند. تُشرح فقط المستندات التي تحقق منها ماي هيلث. حاول بعد قليل.',
     offlineNote: reason => `${reason} أُعدت هذه الإجابة على هذا الجهاز.`,
-    partial: 'يغطي هذا الملخص جزءًا فقط من المستند.',
-    fromDocument: 'من مستندك:',
-    liveDisclaimer: 'ملخص بالذكاء الاصطناعي لما يذكره المستند — ليس نصيحة طبية.',
     howMade: 'كيف أُعدت هذه الإجابة؟',
-    madeDocument: 'قرأ ماي هيلث المستند على جهازك، وحذف الأسماء ومعرّفات المريض والمستند وبيانات الملف الصحي مثل الحالات الصحية والأدوية الحالية، بالإضافة إلى أرقام الهواتف والبريد الإلكتروني والعناوين وبعض التواريخ. ثم أرسل النص المتبقي إلى DeepSeek لإعداد هذه الإجابة. لم يُرسل الملف الأصلي. قد تبقى تفاصيل طبية في النص.',
-    madeLocal: 'تتم قراءة المستندات محليًا. لا تُرسل الملفات أو النتائج إلى DeepSeek.',
-    states: 'يذكر المستند',
-    noValues: 'لم أتمكن من مطابقة نتائج واضحة مع فحوصات مدعومة. راجع النص في المستند الأصلي.',
+    madeVerified: 'تحقق ماي هيلث من بصمة هذا الملف مقارنةً بالمستندات التي أصدرها، ثم شرح نسخته الخاصة من المستند — لا نصًا من متصفحك. تأتي حالة الصحة وعبارات السلامة مما يسجله المستند، وليس من الذكاء الاصطناعي.',
+    madeDeepseek: ' أعاد DeepSeek صياغة الملخص من حقائق بلا هوية فقط (دون أسماء أو معرّفات أو رموز أو عيادة أو تواريخ).',
+    madeFixed: ' هذه صياغة ماي هيلث الثابتة؛ لم يُستخدم الذكاء الاصطناعي في هذه الإجابة.',
+    fromDocument: 'من مستندك',
     attach: 'إرفاق مستند',
-    appNote: 'يفتح تطبيق ماي هيلث التجريبي. اختر حساب المريض التجريبي للمتابعة.'
+    demo: 'جرّب مستندًا تجريبيًا',
+    verified: 'مستند موثّق من ماي هيلث',
+    appNote: 'يفتح تطبيق ماي هيلث التجريبي. اختر حساب المريض التجريبي للمتابعة.',
+    levels: { documented_normal: 'مسجّل كطبيعي', documented_concern: 'توجد ملاحظة مسجّلة', documented_urgent: 'نتيجة عاجلة مسجّلة', insufficient_information: 'لا توجد معلومات كافية' }
   }
 };
 
@@ -131,11 +134,18 @@ const CHAT_ICONS = {
   open: CHAT_SVG('<path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/>'),
   refresh: CHAT_SVG('<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>'),
   pdf: CHAT_SVG('<path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M8 16h1.5a1.5 1.5 0 0 0 0-3H8v5M13 13v5h1a2 2 0 0 0 2-2v-1a2 2 0 0 0-2-2z"/>'),
-  notes: CHAT_SVG('<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>')
+  notes: CHAT_SVG('<path d="M4 6h16M4 10h16M4 14h10M4 18h7"/>'),
+  shield: CHAT_SVG('<path d="M12 3l8 3v6c0 4.5-3.4 8.3-8 9-4.6-.7-8-4.5-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/>'),
+  heart: CHAT_SVG('<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>'),
+  steps: CHAT_SVG('<path d="M5 12h14M13 6l6 6-6 6"/>'),
+  list: CHAT_SVG('<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>'),
+  sun: CHAT_SVG('<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>')
 };
+const SECTION_ICON = { summary: 'document', important: 'list', health_status: 'heart', concerns: 'error', recovery: 'sun', next_steps: 'steps', follow_up: 'chat' };
 
 /** The icon the app shows on a page button. */
 function targetIcon(id) {
+  if (/emergency/.test(id)) return CHAT_ICONS.emergency;
   if (/appointment|book|visit/.test(id)) return CHAT_ICONS.calendar;
   if (/message/.test(id)) return CHAT_ICONS.chat;
   if (/medication/.test(id)) return CHAT_ICONS.medication;
@@ -144,7 +154,6 @@ function targetIcon(id) {
   if (/payment|billing/.test(id)) return CHAT_ICONS.payments;
   if (/profile|personal|preferences|family|health_details/.test(id)) return CHAT_ICONS.account;
   if (/doctor|clinic|specialty/.test(id)) return CHAT_ICONS.doctor;
-  if (/emergency/.test(id)) return CHAT_ICONS.emergency;
   return CHAT_ICONS.open;
 }
 
@@ -152,108 +161,11 @@ function targetIcon(id) {
 // emergencies and medical refusals carry no label, as in the app.
 const LABELS = {
   deepseek: [CHAT_ICONS.sparkle, 'DeepSeek', 'DeepSeek'],
+  fixed: [CHAT_ICONS.shield, 'MyHealth wording · not AI', 'صياغة ماي هيلث · ليست ذكاءً اصطناعيًا'],
   saved: [CHAT_ICONS.history, 'Saved general explanation', 'شرح عام محفوظ'],
-  device: [CHAT_ICONS.memory, 'On-device summary · not AI', 'ملخص على الجهاز · ليس ذكاءً اصطناعيًا'],
   guide: [CHAT_ICONS.memory, 'On-device guide · not AI', 'دليل على الجهاز · ليس ذكاءً اصطناعيًا'],
   error: [CHAT_ICONS.error, 'Not answered', 'لم تتم الإجابة']
 };
-
-// --- The bundled sample report ------------------------------------------------
-
-async function sha256Hex(bytes) {
-  const digest = await crypto.subtle.digest('SHA-256', bytes);
-  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
-}
-
-async function fetchSampleBytes(config, signal) {
-  let response;
-  try {
-    response = await fetch(new URL(config.sample.pdf, document.baseURI), { signal: AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : signal });
-  } catch {
-    if (signal.aborted) throw Object.assign(new Error('cancelled'), { cancelled: true });
-    throw new Error('The sample PDF could not be downloaded. Check your connection.');
-  }
-  if (!response.ok) throw new Error(`The sample PDF could not be found (HTTP ${response.status}).`);
-  return new Uint8Array(await response.arrayBuffer());
-}
-
-/** The sample PDF read with its own parser, for answers made on this device. */
-async function readSamplePdf(bytes, config) {
-  const pdfjs = await loadPdfjs(config);
-  const doc = await pdfjs.getDocument({ data: bytes.slice(), isEvalSupported: false, disableFontFace: true, useSystemFonts: false, verbosity: 0 }).promise;
-  try {
-    const pages = await readPdfLines(doc);
-    const report = parseSampleReport(pages);
-    if (!report.title || !report.results.length) throw new DocumentProblem('malformed');
-    return { sha256: await sha256Hex(bytes), report, facts: reportFacts(report), pages, results: report.results, text: pages.flatMap(p => p.lines.map(l => l.text)).join('\n') };
-  } finally {
-    doc.destroy();
-  }
-}
-
-// --- Answers made on this device (no AI) ---------------------------------------
-
-function localReportAnswer(sample, intent, lang, test) {
-  const t = TEXT[lang];
-  const { report, facts } = sample;
-  const fact = field => facts.get(field);
-  const results = report.results;
-  const listResults = sep => results.map(r => `${r.label}: ${r.text}`).join(sep);
-  const allPages = fields => fields.map(f => fact(f)).filter(Boolean);
-  const resultFields = results.map(r => `result:${r.key}`);
-  const ar = lang === 'ar';
-  switch (intent) {
-    case 'summary': {
-      const parts = ar
-        ? [`هذا تقرير عينة خيالي بعنوان «${report.title.value}».`, report.reportDate && `تاريخ التقرير: ${report.reportDate.value}.`, report.sampleCode && `رقم العينة: ${report.sampleCode.value}.`, `يذكر ${results.length} نتائج: ${listResults('؛ ')}.`, ...report.notes.map(n => `ملاحظة التقرير: «${n.text}»`)]
-        : [`This is a fictional sample report: “${report.title.value}”.`, report.reportDate && `Report date: ${report.reportDate.value}.`, report.sampleCode && `Sample ID: ${report.sampleCode.value}.`, `It lists ${results.length} result${results.length === 1 ? '' : 's'}: ${listResults('; ')}.`, ...report.notes.map(n => `Report note: “${n.text}”`)];
-      return { text: parts.filter(Boolean).join(' '), citations: allPages(['title', 'report_date', 'sample_code', ...resultFields, ...report.notes.map((_, i) => `note:${i}`)]) };
-    }
-    case 'results':
-      return { text: ar ? `يذكر التقرير ${results.length} نتائج: ${listResults('؛ ')}.` : `The report lists ${results.length} result${results.length === 1 ? '' : 's'}: ${listResults('; ')}.`, citations: allPages(resultFields) };
-    case 'report_date':
-      return report.reportDate ? { text: ar ? `تاريخ التقرير هو ${report.reportDate.value}.` : `The report date is ${report.reportDate.value}.`, citations: allPages(['report_date']) } : { text: t.notFound, citations: [] };
-    case 'sample_code':
-      return report.sampleCode ? { text: ar ? `رقم العينة هو ${report.sampleCode.value}.` : `The sample ID is ${report.sampleCode.value}.`, citations: allPages(['sample_code']) } : { text: t.notFound, citations: [] };
-    case 'notes':
-      return report.notes.length
-        ? { text: ar ? `تقول ملاحظة التقرير: «${report.notes.map(n => n.text).join(' ')}»` : `The report note says: “${report.notes.map(n => n.text).join(' ')}”`, citations: allPages(report.notes.map((_, i) => `note:${i}`)) }
-        : { text: t.notFound, citations: [] };
-    case 'not_listed':
-      return { text: `${t.notListed(ar ? test.ar : test.en)} ${t.lists(results.map(r => r.label).join(ar ? '، ' : ', '))}`, citations: allPages(resultFields) };
-    case 'unknown':
-      return { text: `${t.notFound} ${t.lists(results.map(r => r.label).join(ar ? '، ' : ', '))}`, citations: allPages(resultFields) };
-    default: {
-      const r = fact(intent);
-      return r ? { text: ar ? `يذكر التقرير أن نتيجة ${r.label} هي ${r.text}.` : `The report lists ${r.label} as ${r.text}.`, citations: [r] } : { text: t.notFound, citations: [] };
-    }
-  }
-}
-
-/** A summary made on this device for any document: what it states, word for word. */
-function localDocumentSummary(text, lang) {
-  const t = TEXT[lang];
-  // Lines with a name, ID, phone or similar are left out (they would be redacted).
-  const lines = text.split('\n').map(l => l.trim())
-    .filter(l => l.length >= 12 && /\p{L}/u.test(l) && redactDocumentText(l) === l).slice(0, 4);
-  return [t.noValues, ...lines.map(l => `${t.states} “${l.length > 200 ? `${l.slice(0, 200)}…` : l}”`)].join('\n');
-}
-
-/** The PDF pages a quote from the document appears on. */
-function quotePages(doc, quotes) {
-  if (!doc.pages) return [];
-  const squash = s => s.replace(/\s+/g, ' ').trim().toLowerCase();
-  const pages = new Set();
-  for (const q of quotes) {
-    // The gateway quotes the redacted text: match the parts around "[id]" and similar.
-    const parts = squash(q).split(/\[(?:id|removed|name|date|phone|number|email|link)\]/).map(s => s.trim()).filter(Boolean);
-    for (const p of doc.pages) {
-      const text = squash(p.lines.map(l => l.text).join(' '));
-      if (parts.length && parts.every(part => text.includes(part))) pages.add(p.page);
-    }
-  }
-  return [...pages].filter(Number.isInteger).map(page => ({ page }));
-}
 
 // --- The chat ------------------------------------------------------------------
 
@@ -275,19 +187,22 @@ function initPatientChat(root, config) {
   const docBar = $('[data-doc]');
   const docTitle = $('[data-doc-title]');
   const docView = $('[data-doc-view]');
+  const docSwitch = $('[data-doc-switch]');
   const card = $('[data-attach]');
   const fileInput = $('[data-attach-input]');
   const attachButton = $('[data-attach-open]');
-  const sampleChip = $('[data-attach-sample]');
+  const demoChip = $('[data-demo-open]');
+  const demoList = $('[data-demo-list]');
   const suggestions = [...section.querySelectorAll('[data-chat-suggest] button')];
   const phone = window.matchMedia('(max-width: 760px)');
   const gateway = createGatewayClient(config);
 
-  const state = { open: false, messages: [], busy: false, doc: null, attachment: null, gateway: { status: gateway.enabled ? 'idle' : 'off' }, session: 0 };
+  const state = { open: false, messages: [], busy: false, docs: [], doc: null, attachment: null, gateway: { status: gateway.enabled ? 'idle' : 'off' }, session: 0, lang: 'en' };
   let answerAbort = null;
   let attachAbort = null;
   let lastFocus = null;
   let ids = 0;
+  let docIds = 0;
 
   const announce = text => { announcer.textContent = ''; window.setTimeout(() => { announcer.textContent = text; }, 30); };
   const appLink = route => `${config.appBase}#${route}`;
@@ -309,39 +224,48 @@ function initPatientChat(root, config) {
     recheck.hidden = g.status !== 'unavailable';
   }
 
-  // --- The document being discussed, and the attachment card ---
+  // --- The verified document being discussed, and the attachment card ---
   function renderDoc() {
     const d = state.doc;
     docBar.hidden = !d;
     if (d) {
-      docTitle.textContent = `Document: ${d.title}`;
+      docTitle.textContent = `${TEXT.en.verified}: ${d.card.name.en}`;
       docView.hidden = !d.viewUrl;
       if (d.viewUrl) docView.href = d.viewUrl;
+      docSwitch.hidden = state.docs.length < 2;
+      docSwitch.replaceChildren(...state.docs.map(x => {
+        const o = document.createElement('option');
+        o.value = x.key;
+        o.textContent = `${x.card.name.en}${x.card.issued?.en ? ` · ${x.card.issued.en}` : ''}`;
+        o.selected = x === d;
+        return o;
+      }));
     }
-    input.placeholder = d ? 'Ask what this document says…' : 'Ask about the app…';
-    sampleChip.hidden = Boolean(d || state.attachment);
+    input.placeholder = d ? 'Ask about this document…' : 'Ask about the app…';
+    demoChip.hidden = Boolean(state.attachment);
   }
   function renderAttachment() {
     const a = state.attachment;
     card.hidden = !a;
-    sampleChip.hidden = Boolean(state.doc || a);
+    demoChip.hidden = Boolean(a);
     if (!a) return;
     card.classList.toggle('failed', a.status === 'failed');
-    $('.mh-attach-icon').innerHTML = { pdf: CHAT_ICONS.pdf, docx: CHAT_ICONS.document, doc: CHAT_ICONS.document, txt: CHAT_ICONS.notes }[a.format] ?? CHAT_ICONS.document;
-    $('[data-attach-name]').textContent = a.name;
-    $('[data-attach-meta]').textContent = `${formatFileSize(a.size)} · ${DOC_TYPES[a.format] ?? '—'}`;
-    const live = state.gateway.status === 'ready' || (gateway.enabled && state.gateway.status !== 'unavailable');
+    card.classList.toggle('verified', a.status === 'verified');
+    $('.mh-attach-icon').innerHTML = a.status === 'verified' ? CHAT_ICONS.shield : ({ pdf: CHAT_ICONS.pdf, docx: CHAT_ICONS.document, doc: CHAT_ICONS.document, txt: CHAT_ICONS.notes }[a.format] ?? CHAT_ICONS.document);
+    $('[data-attach-name]').textContent = a.status === 'verified' ? a.verified.document.name.en : a.name;
+    $('[data-attach-meta]').textContent = a.status === 'verified' ? `${a.name} · ${formatFileSize(a.size)}` : `${formatFileSize(a.size)} · ${DOC_TYPES[a.format] ?? '—'}`;
     $('[data-attach-status]').textContent = {
-      reading: a.page ? `Reading page ${a.page} of ${a.total} on this device…` : 'Reading the text on this device…',
-      ready: `Ready · ${a.chars} characters read — tap Summarize when you want`,
-      summarizing: live ? 'Writing the summary…' : 'Making the summary on this device…',
+      reading: 'Reading the file on this device…',
+      checking: 'Checking with MyHealth that it issued this document…',
+      verified: `${TEXT.en.verified}${a.verified?.document.issued?.en ? ` · issued ${a.verified.document.issued.en}` : ''} — tap Explain when you want`,
+      explaining: 'Explaining your document…',
       failed: a.error
     }[a.status];
-    $('[data-attach-progress]').hidden = !['reading', 'summarizing'].includes(a.status);
-    const summarize = $('[data-attach-summarize]');
-    summarize.hidden = a.status !== 'ready';
-    summarize.disabled = state.busy;
-    $('[data-attach-remove]').setAttribute('aria-label', ['reading', 'summarizing'].includes(a.status) ? 'Cancel' : 'Remove');
+    $('[data-attach-progress]').hidden = !['reading', 'checking', 'explaining'].includes(a.status);
+    const explain = $('[data-attach-summarize]');
+    explain.hidden = a.status !== 'verified';
+    explain.disabled = state.busy;
+    $('[data-attach-remove]').setAttribute('aria-label', ['reading', 'checking', 'explaining'].includes(a.status) ? 'Cancel' : 'Remove');
   }
 
   // --- Messages ---
@@ -355,117 +279,131 @@ function initPatientChat(root, config) {
     Object.assign(item, next);
     renderMessages();
   }
-  function small(text, className = 'mh-small') {
-    const p = document.createElement('p');
-    p.className = className;
-    p.textContent = text;
-    return p;
+  function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined && text !== null) node.textContent = text;
+    return node;
+  }
+  function withIcon(tag, className, icon, text) {
+    const node = el(tag, className);
+    node.innerHTML = icon;
+    node.append(document.createTextNode(text));
+    return node;
   }
   function appButton(href, label, icon, lang) {
-    const a = document.createElement('a');
-    a.className = 'mh-action';
+    const a = withIcon('a', 'mh-action', icon, label);
     a.href = href;
     a.target = '_blank';
     a.rel = 'noopener noreferrer';
-    a.innerHTML = icon;
-    a.append(document.createTextNode(label));
-    const hint = document.createElement('span');
-    hint.className = 'sr-only';
-    hint.textContent = ` (${TEXT[lang].appNote} Opens in a new tab.)`;
-    a.append(hint);
+    a.append(el('span', 'sr-only', ` (${TEXT[lang].appNote} Opens in a new tab.)`));
     return a;
+  }
+  /** One gateway section: heading, status badge, text and item cards. */
+  function sectionNode(s, lang) {
+    const t = TEXT[lang];
+    const box = el('section', `mh-sec mh-sec-${s.type}`);
+    if (s.title) box.append(withIcon('h4', 'mh-sec-title', CHAT_ICONS[SECTION_ICON[s.type]] ?? CHAT_ICONS.document, s.title));
+    if (s.type === 'health_status' && s.level && t.levels[s.level]) {
+      const badge = el('span', 'mh-status', t.levels[s.level]);
+      badge.dataset.level = s.level;
+      box.append(badge);
+    }
+    if (s.content) box.append(el('p', 'mh-sec-text', s.content));
+    if (s.items?.length) {
+      const list = el('ul', s.type === 'concerns' ? 'mh-items mh-concerns' : 'mh-items');
+      for (const i of s.items) {
+        const li = el('li', 'mh-item');
+        if (i.tone) li.dataset.tone = i.tone;
+        if (i.label) li.append(el('span', 'mh-item-label', i.label));
+        if (i.value) li.append(el('strong', 'mh-item-value', i.value));
+        if (i.detail) li.append(el('span', 'mh-item-detail', i.detail));
+        if (i.note) li.append(el('span', 'mh-item-detail', i.note));
+        if (i.flag) li.append(el('span', 'mh-flag', i.flag));
+        // Recorded text keeps its own direction inside an Arabic answer.
+        for (const part of li.children) part.dir = 'auto';
+        list.append(li);
+      }
+      box.append(list);
+    }
+    return box;
   }
   function messageNode(m) {
     const lang = m.lang === 'ar' ? 'ar' : 'en';
     const t = TEXT[lang];
-    const el = document.createElement('div');
-    el.className = `mh-msg ${m.role}${m.alert ? ' alert' : ''}${m.label === 'error' ? ' error' : ''}`;
-    el.dataset.id = m.id;
-    if (lang === 'ar') { el.dir = 'rtl'; el.lang = 'ar'; }
-    const who = document.createElement('span');
-    who.className = 'sr-only';
-    who.textContent = m.role === 'user' ? 'You said: ' : 'Care Navigator: ';
-    el.append(who);
+    const node = el('div', `mh-msg ${m.role}${m.alert ? ' alert' : ''}${m.label === 'error' ? ' error' : ''}${m.structured ? ' structured' : ''}${m.unverified ? ' unverified' : ''}`);
+    node.dataset.id = m.id;
+    if (lang === 'ar') { node.dir = 'rtl'; node.lang = 'ar'; }
+    node.append(el('span', 'sr-only', m.role === 'user' ? 'You said: ' : 'Care Navigator: '));
     if (m.pending) {
-      const dots = document.createElement('span');
-      dots.className = 'mh-typing';
+      const dots = el('span', 'mh-typing');
       dots.setAttribute('aria-label', 'Answering');
       dots.innerHTML = '<i></i><i></i><i></i>';
-      el.append(dots);
-      return el;
+      node.append(dots);
+      return node;
+    }
+    if (m.docName) {
+      const row = el('div', 'mh-badges');
+      row.append(withIcon('span', 'mh-verified', CHAT_ICONS.shield, `${t.verified} · ${m.docName}`));
+      node.append(row);
     }
     if (m.label) {
       const [icon, en, ar] = LABELS[m.label];
-      const label = document.createElement('span');
-      label.className = 'mh-source';
-      label.innerHTML = icon;
-      label.append(document.createTextNode(lang === 'ar' ? ar : en));
-      el.append(label);
+      node.append(withIcon('span', 'mh-source', icon, lang === 'ar' ? ar : en));
     }
-    const text = document.createElement('p');
-    text.textContent = m.text;
-    el.append(text);
+    node.append(el('p', m.structured ? 'mh-lead' : null, m.text));
+    if (m.note) node.append(el('p', 'mh-note', m.note));
+    for (const s of m.sections ?? []) node.append(sectionNode(s, lang));
     if (m.quotes?.length) {
-      el.append(small(t.fromDocument));
-      for (const q of m.quotes) {
-        const quote = document.createElement('blockquote');
-        quote.className = 'mh-quote';
-        quote.textContent = q;
-        el.append(quote);
-      }
+      for (const q of m.quotes) node.append(el('blockquote', 'mh-quote', q));
     }
-    if (m.citations?.length) {
-      const pages = [...new Set(m.citations.map(c => c.page))].sort((a, b) => a - b);
-      el.append(small(lang === 'ar' ? `الصفحة ${pages.join('، ')}` : `Page${pages.length > 1 ? 's' : ''} ${pages.join(', ')}`));
-    }
-    if (m.note) el.append(small(m.note, 'mh-note'));
-    if (m.details) {
-      const details = document.createElement('details');
-      details.className = 'mh-details';
-      const summary = document.createElement('summary');
-      summary.textContent = t.howMade;
-      const body = document.createElement('p');
-      body.textContent = m.details;
-      details.append(summary, body);
-      el.append(details);
-    }
-    if (m.disclaimer) el.append(small(t.liveDisclaimer));
-    const buttons = [
-      ...(m.actions ?? []).filter(id => APP_ACTIONS[id]).map(id => appButton(appLink(APP_ACTIONS[id].route), APP_ACTIONS[id][lang], targetIcon(id), lang)),
-      ...(m.targets ?? []).filter(tg => TARGET_ROUTES[tg.id] && tg.label).map(tg => appButton(appLink(TARGET_ROUTES[tg.id]), tg.label, targetIcon(tg.id), lang))
-    ];
+    const buttons = (m.targets ?? []).filter(tg => TARGET_ROUTES[tg.id]).map(tg => appButton(appLink(TARGET_ROUTES[tg.id]), tg.label || APP_ACTIONS[tg.id]?.[lang] || tg.id, targetIcon(tg.id), lang));
+    buttons.push(...(m.actions ?? []).filter(id => APP_ACTIONS[id]).map(id => appButton(appLink(APP_ACTIONS[id].route), APP_ACTIONS[id][lang], targetIcon(id), lang)));
     if (m.attachAction) {
-      const b = document.createElement('button');
+      const b = withIcon('button', 'mh-action', CHAT_ICONS.attach, t.attach);
       b.type = 'button';
-      b.className = 'mh-action';
-      b.innerHTML = CHAT_ICONS.attach;
-      b.append(document.createTextNode(t.attach));
       b.addEventListener('click', () => fileInput.click());
       buttons.push(b);
+      const d = withIcon('button', 'mh-action secondary', CHAT_ICONS.document, t.demo);
+      d.type = 'button';
+      d.addEventListener('click', () => toggleDemo(true));
+      buttons.push(d);
     }
     if (buttons.length || m.retry) {
-      const row = document.createElement('div');
-      row.className = 'mh-actions';
+      const row = el('div', 'mh-actions');
       row.append(...buttons);
       if (m.retry) {
-        const b = document.createElement('button');
+        const b = withIcon('button', 'mh-retry', CHAT_ICONS.refresh, lang === 'ar' ? 'حاول مرة أخرى' : 'Try again');
         b.type = 'button';
-        b.className = 'mh-retry';
-        b.innerHTML = CHAT_ICONS.refresh;
-        b.append(document.createTextNode(lang === 'ar' ? 'حاول مرة أخرى' : 'Try again'));
         b.disabled = state.busy;
         b.addEventListener('click', () => retry(m));
         row.append(b);
       }
-      el.append(row);
+      node.append(row);
     }
-    return el;
+    if (m.evidence?.length) {
+      const details = el('details', 'mh-details mh-evidence');
+      details.append(el('summary', null, t.fromDocument));
+      const lines = el('div', 'mh-evidence-lines');
+      lines.dir = 'auto';
+      for (const line of m.evidence) lines.append(el('p', null, line));
+      details.append(lines);
+      node.append(details);
+    }
+    if (m.details) {
+      const details = el('details', 'mh-details');
+      details.append(el('summary', null, t.howMade), el('p', null, m.details));
+      node.append(details);
+    }
+    if (m.disclaimer) node.append(el('p', 'mh-small', m.disclaimer));
+    return node;
   }
   function renderMessages() {
     log.replaceChildren(...state.messages.map(messageNode));
     log.scrollTop = log.scrollHeight;
     send.disabled = state.busy;
     for (const b of suggestions) b.disabled = state.busy;
+    for (const b of demoList.querySelectorAll('button')) b.disabled = state.busy;
     if (state.attachment) renderAttachment();
   }
 
@@ -479,7 +417,11 @@ function initPatientChat(root, config) {
     renderGateway();
     wakeTimer = window.setTimeout(() => { if (state.gateway.status === 'checking') { state.gateway = { status: 'waking' }; renderGateway(); } }, 6000);
     healthPromise = gateway.health().then(health => {
-      state.gateway = health.ready && health.assistant ? { status: 'ready', documents: health.assistantDocuments === true } : { status: 'unavailable', kind: 'unavailable', reason: 'The AI service is not configured.' };
+      state.gateway = health.ready && health.assistant
+        ? { status: 'ready', verified: health.verifiedDocuments === true }
+        : health.verifiedDocuments === true
+          ? { status: 'ready', verified: true, noAssistant: true }
+          : { status: 'unavailable', kind: 'unavailable', reason: 'The AI service is not configured.' };
     }, error => {
       state.gateway = { status: 'unavailable', kind: error.kind, reason: error.message };
     }).finally(() => {
@@ -490,42 +432,83 @@ function initPatientChat(root, config) {
     });
     return healthPromise;
   }
+  const canVerify = () => state.gateway.status === 'ready' && state.gateway.verified;
 
-  // --- Attaching a document (document_attachment.dart) ---
-  async function attach(name, size, load, { sample = false } = {}) {
+  // --- Attaching and verifying a document ---
+  // Problems that stop a file before anything is sent (wrong type, a program, …).
+  const HARD_PROBLEMS = ['unsupportedType', 'executable', 'mismatch', 'empty', 'tooLarge'];
+
+  async function attach(name, size, load, { demo = null } = {}) {
     removeAttachment();
+    toggleDemo(false);
     const session = state.session;
     attachAbort = new AbortController();
     const signal = attachAbort.signal;
     const format = documentFormat(name);
-    state.attachment = { name, size, format, status: 'reading', sample };
+    state.attachment = { name, size, format, status: 'reading', demo };
     renderAttachment();
     announce(`Reading ${name}.`);
     const current = () => session === state.session && state.attachment && !signal.aborted;
+    const fail = error => {
+      Object.assign(state.attachment, { status: 'failed', error });
+      renderAttachment();
+      announce(error);
+    };
     try {
       const bytes = await load(signal);
       if (!current()) return;
       state.attachment.size = bytes.length;
-      let read;
-      if (sample) {
-        const parsed = await readSamplePdf(bytes, config);
-        read = { format: 'pdf', text: parsed.text, pages: parsed.pages, complete: true, sample: parsed };
-      } else {
-        read = await readAttachedDocument(name, bytes, config, (page, total) => {
-          if (!current()) return;
-          Object.assign(state.attachment, { page, total });
-          renderAttachment();
-        });
+      // The text is read only to find the printed verification code.
+      let text = '';
+      try {
+        text = (await readAttachedDocument(name, bytes, config)).text;
+      } catch (error) {
+        if (error instanceof DocumentProblem && HARD_PROBLEMS.includes(error.kind)) throw error;
+      }
+      const sha256 = await sha256Hex(bytes);
+      const reference = findVerificationReference(text);
+      if (!current()) return;
+      // Already open in this conversation: switch to it.
+      const known = state.docs.find(d => d.sha256 === sha256);
+      if (known) {
+        state.attachment = null;
+        renderAttachment();
+        activate(known);
+        add({ role: 'assistant', lang: 'en', text: `Switched to your ${known.card.name.en.toLowerCase()}. Ask me anything about it.`, docName: known.card.name.en });
+        return;
+      }
+      Object.assign(state.attachment, { status: 'checking', sha256, reference, bytes });
+      renderAttachment();
+      if (gateway.enabled && state.gateway.status !== 'ready') await checkGateway();
+      if (!current()) return;
+      if (!canVerify()) return fail(TEXT.en.cantCheck);
+      let result;
+      try {
+        result = await gateway.verify({ sha256, reference, lang: state.lang }, signal);
+      } catch (error) {
+        if (error.kind === 'cancelled' || !current()) return;
+        if (['unreachable', 'unauthorized', 'origin', 'unavailable'].includes(error.kind)) {
+          state.gateway = { status: 'unavailable', kind: error.kind, reason: error.message };
+          renderGateway();
+        }
+        return fail(error.kind === 'rate_limited' ? error.message : TEXT.en.cantCheck);
       }
       if (!current()) return;
-      Object.assign(state.attachment, { status: 'ready', chars: read.text.length, read, bytes });
+      if (!result.verified) {
+        // MyHealth's fixed refusal, with the button to the patient's documents.
+        state.attachment = null;
+        renderAttachment();
+        add({ role: 'user', text: `📎 ${name}`, lang: 'en' });
+        add({ role: 'assistant', lang: isArabicText(result.message) ? 'ar' : 'en', text: result.message, note: result.note ?? undefined, targets: result.targets, unverified: true });
+        announce(result.message);
+        return;
+      }
+      Object.assign(state.attachment, { status: 'verified', verified: result });
       renderAttachment();
-      announce(`${name} is ready. Tap Summarize when you want.`);
+      announce(`${result.document.name.en} verified. Tap Explain when you want.`);
     } catch (error) {
       if (!current() || error.cancelled) return;
-      Object.assign(state.attachment, { status: 'failed', error: error instanceof DocumentProblem ? error.message : (error.message || DOC_PROBLEMS.malformed) });
-      renderAttachment();
-      announce(state.attachment.error);
+      fail(error instanceof DocumentProblem ? error.message : (error.message || DOC_PROBLEMS.malformed));
     }
   }
   function attachFile(file) {
@@ -537,42 +520,70 @@ function initPatientChat(root, config) {
     }
     attach(file.name, file.size, async () => new Uint8Array(await file.arrayBuffer()));
   }
-  function attachSample() {
-    attach(config.sample.file, 0, signal => fetchSampleBytes(config, signal), { sample: true });
+  async function fetchDemo(path, signal) {
+    let response;
+    try {
+      response = await fetch(new URL(path, document.baseURI), { signal: AbortSignal.any ? AbortSignal.any([signal, AbortSignal.timeout(20000)]) : signal });
+    } catch {
+      if (signal.aborted) throw Object.assign(new Error('cancelled'), { cancelled: true });
+      throw new Error('The demo document could not be downloaded. Check your connection.');
+    }
+    if (!response.ok) throw new Error(`The demo document could not be found (HTTP ${response.status}).`);
+    return new Uint8Array(await response.arrayBuffer());
+  }
+  function attachDemo(entry) {
+    const path = `${config.demoDocuments.dir}/${entry.file}`;
+    attach(entry.file, 0, signal => fetchDemo(path, signal), { demo: path });
   }
   function removeAttachment() {
     attachAbort?.abort();
     attachAbort = null;
-    if (state.attachment?.status === 'summarizing') answerAbort?.abort();
+    if (state.attachment?.status === 'explaining') answerAbort?.abort();
     state.attachment = null;
     renderAttachment();
   }
-  /** Summarize: the document becomes the subject of the conversation (showLocalAttachment). */
-  async function summarizeAttachment() {
-    const a = state.attachment;
-    if (!a || a.status !== 'ready' || state.busy) return;
-    if (state.doc?.viewUrl?.startsWith('blob:')) URL.revokeObjectURL(state.doc.viewUrl);
-    const title = a.sample ? a.read.sample.report.title.value : a.name.replace(/\.(pdf|docx?|txt)$/i, '').trim() || 'Uploaded document';
-    state.doc = {
-      name: a.name, title, format: a.read.format, text: a.read.text, pages: a.read.pages, complete: a.read.complete,
-      sample: a.read.sample ?? null,
-      viewUrl: a.sample ? new URL(config.sample.pdf, document.baseURI).href : a.read.format === 'pdf' ? URL.createObjectURL(new Blob([a.bytes], { type: 'application/pdf' })) : null
-    };
-    a.status = 'summarizing';
+  function toggleDemo(open = demoList.hidden) {
+    demoList.hidden = !open;
+    demoChip.setAttribute('aria-expanded', String(open));
+    if (open) demoList.querySelector('button')?.focus();
+  }
+
+  function activate(doc) {
+    state.doc = doc;
     renderDoc();
+  }
+  /** Explain: the verified document becomes the subject of the conversation. */
+  async function explainAttachment() {
+    const a = state.attachment;
+    if (!a || a.status !== 'verified' || state.busy) return;
+    const v = a.verified;
+    const doc = {
+      key: `doc${++docIds}`, sha256: a.sha256, reference: a.reference, handle: v.handle, card: v.document, evidence: v.evidence,
+      name: a.name,
+      viewUrl: a.demo ? new URL(a.demo, document.baseURI).href : a.format === 'pdf' ? URL.createObjectURL(new Blob([a.bytes], { type: 'application/pdf' })) : null
+    };
+    state.docs.push(doc);
+    activate(doc);
+    a.status = 'explaining';
     renderAttachment();
-    const user = add({ role: 'user', text: `📎 ${title}`, lang: 'en', isDocument: true });
-    await run(user, (u, pending) => summarize(u, pending));
+    const user = add({ role: 'user', text: `📎 ${v.document.name.en}`, lang: 'en', isDocument: true, docKey: doc.key, channel: 'document' });
+    await run(user, (u, pending) => explainDoc(u, pending, doc, { lang: state.lang, evidence: true }));
     if (state.attachment === a) { state.attachment = null; renderAttachment(); }
   }
-  /** Leave this document: the app starts over (leaveReport → reset). */
-  function leaveDocument() { reset(); }
+  /** Leave the active document; another open one becomes active. */
+  function leaveDocument() {
+    const d = state.doc;
+    if (!d) return;
+    if (d.viewUrl?.startsWith('blob:')) URL.revokeObjectURL(d.viewUrl);
+    state.docs = state.docs.filter(x => x !== d);
+    activate(state.docs.at(-1) ?? null);
+    announce(state.doc ? `Now discussing your ${state.doc.card.name.en.toLowerCase()}.` : 'Document closed.');
+  }
 
   // --- Conversation history, as the app sends it ---
-  const turns = (channel, before) => state.messages
-    .filter(m => m.channel === channel && !m.pending && m.label !== 'error' && m.text.trim() && m.id < before.id)
+  const turns = (filter, before) => state.messages
+    .filter(m => filter(m) && !m.pending && m.label !== 'error' && m.text.trim() && m.id < before.id)
     .map(m => ({ role: m.role === 'user' ? 'user' : 'assistant', text: redactPersonalText(m.text), targets: (m.targets ?? []).map(tg => tg.id) }));
-  const documentText = () => redactDocumentText(state.doc.text).trim();
 
   // --- Answering ---
   const OFFLINE_KINDS = ['unreachable', 'unauthorized', 'origin', 'unavailable'];
@@ -591,9 +602,10 @@ function initPatientChat(root, config) {
 
   async function converse(q, pending, user) {
     user.channel = 'assistant';
+    if (state.gateway.noAssistant) return respondOffline(q, pending, TEXT[q.lang].guideDown);
     try {
       answerAbort = new AbortController();
-      const r = await gateway.assistant({ message: redactPersonalText(q.text), history: turns('assistant', user), lang: q.lang, hasDocument: Boolean(state.doc) }, answerAbort.signal);
+      const r = await gateway.assistant({ message: redactPersonalText(q.text), history: turns(m => m.channel === 'assistant', user), lang: q.lang, hasDocument: Boolean(state.doc) }, answerAbort.signal);
       const label = r.fixed || r.emergency || r.medical ? undefined : { deepseek: 'deepseek', cache: 'saved', local: 'guide' }[r.source];
       replace(pending, {
         pending: false, channel: 'assistant', text: r.message, lang: isArabicText(r.message) ? 'ar' : 'en',
@@ -604,63 +616,65 @@ function initPatientChat(root, config) {
     }
   }
 
-  async function summarize(user, pending) {
-    const doc = state.doc;
-    const lang = 'en';
-    const t = TEXT[lang];
-    const q = { kind: 'summary', lang, text: 'Summarize this document' };
-    user.channel = 'document';
-    if (gateway.enabled && state.gateway.status !== 'ready') await checkGateway();
-    if (state.doc !== doc) return;
-    if (state.gateway.status === 'ready' && state.gateway.documents) {
-      try {
-        answerAbort = new AbortController();
-        const s = await gateway.summarize({ text: documentText(), lang, complete: doc.complete }, answerAbort.signal);
-        if (s.readable) {
-          replace(pending, {
-            pending: false, channel: 'document', lang, label: 'deepseek',
-            text: [s.overview, ...s.points.map(p => `• ${p}`)].join('\n'),
-            quotes: s.quotes, note: s.complete ? undefined : t.partial, details: t.madeDocument, disclaimer: true
-          });
-          return;
-        }
-      } catch (error) {
-        if (error.kind === 'cancelled') return;
-        if (!OFFLINE_KINDS.includes(error.kind)) {
-          replace(pending, { pending: false, text: error.message, label: 'error', lang, retry: { id: user.id } });
-          return;
-        }
-        state.gateway = { status: 'unavailable', kind: error.kind, reason: error.message };
-        renderGateway();
-      }
+  /** Runs a document call, verifying the document again once if its handle expired. */
+  async function withHandle(doc, call) {
+    try {
+      return await call(doc.handle);
+    } catch (error) {
+      if (error.kind !== 'expired') throw error;
+      const again = await gateway.verify({ sha256: doc.sha256, reference: doc.reference, lang: state.lang }, answerAbort?.signal);
+      if (!again.verified) throw Object.assign(new GatewayFailure('failed', again.message), { unverified: again });
+      doc.handle = again.handle;
+      return call(doc.handle);
     }
-    // The summary made on this device.
-    const local = doc.sample ? localReportAnswer(doc.sample, 'summary', lang) : { text: localDocumentSummary(doc.text, lang), citations: [] };
-    replace(pending, {
-      pending: false, channel: 'document', lang, label: 'device', text: local.text, citations: local.citations,
-      note: doc.complete ? undefined : t.partial, details: t.madeLocal
-    });
   }
 
-  async function askDocument(q, pending, user) {
+  /** The structured reply for a message bubble. */
+  function documentReply(doc, r, { evidence = false } = {}) {
+    const t = TEXT[r.lang];
+    return {
+      pending: false, channel: 'document', docKey: doc.key, lang: r.lang, structured: true,
+      text: r.message, sections: r.sections, targets: r.targets, quotes: r.quotes,
+      alert: r.emergency || r.level === 'documented_urgent' && evidence,
+      label: r.status === 'emergency' || r.status === 'security_rejection' || r.status === 'medical_refusal' ? undefined : r.source === 'deepseek' ? 'deepseek' : 'fixed',
+      docName: r.status === 'emergency' ? undefined : (r.lang === 'ar' ? doc.card.name.ar : doc.card.name.en),
+      disclaimer: ['success', 'navigation'].includes(r.status) ? r.disclaimer ?? undefined : undefined,
+      evidence: evidence ? doc.evidence : undefined,
+      details: evidence ? t.madeVerified + (r.source === 'deepseek' ? t.madeDeepseek : t.madeFixed) : undefined
+    };
+  }
+
+  async function explainDoc(user, pending, doc, { lang = 'en', simple = false, evidence = false } = {}) {
     user.channel = 'document';
-    const t = TEXT[q.lang];
-    const doc = state.doc;
+    user.docKey = doc.key;
+    if (gateway.enabled && state.gateway.status !== 'ready') await checkGateway();
+    if (!canVerify()) return replace(pending, { pending: false, lang, text: TEXT[lang].cantCheck, label: 'error', retry: { id: user.id } });
     try {
       answerAbort = new AbortController();
-      const a = await gateway.ask({ text: documentText(), question: redactPersonalText(q.text), history: turns('document', user) }, answerAbort.signal);
-      const lang = isArabicText(a.answer) ? 'ar' : 'en';
-      if (a.refusal || a.emergency) {
-        replace(pending, { pending: false, channel: 'document', lang, text: a.answer, alert: a.emergency, note: a.note ?? undefined, actions: a.actions });
-        return;
-      }
-      replace(pending, {
-        pending: false, channel: 'document', lang, label: 'deepseek', text: a.answer, quotes: a.quotes,
-        citations: a.quotes.length ? quotePages(doc, a.quotes) : undefined,
-        note: a.note ?? undefined, actions: a.actions, details: t.madeDocument, disclaimer: a.supported
-      });
+      const r = await withHandle(doc, handle => gateway.explain({ handle, lang, simple }, answerAbort.signal));
+      replace(pending, documentReply(doc, r, { evidence }));
     } catch (error) {
-      return failed(error, q, pending, user);
+      if (error.kind === 'cancelled') return;
+      if (error.unverified) return replace(pending, { pending: false, lang, text: error.unverified.message, targets: error.unverified.targets, unverified: true });
+      if (OFFLINE_KINDS.includes(error.kind)) { state.gateway = { status: 'unavailable', kind: error.kind, reason: error.message }; renderGateway(); }
+      replace(pending, { pending: false, lang, text: OFFLINE_KINDS.includes(error.kind) ? TEXT[lang].cantCheck : error.message, label: 'error', retry: { id: user.id } });
+    }
+  }
+
+  async function followupDoc(q, pending, user, doc) {
+    user.channel = 'document';
+    user.docKey = doc.key;
+    try {
+      answerAbort = new AbortController();
+      const history = turns(m => m.channel === 'document' && m.docKey === doc.key, user).map(({ role, text }) => ({ role, text }));
+      const r = await withHandle(doc, handle => gateway.followup({ handle, question: redactPersonalText(q.text), history, lang: q.lang }, answerAbort.signal));
+      if (r.lang !== state.lang && /\b(arabic|english)\b|بالعربي|بالإنجليزي/i.test(q.text)) state.lang = r.lang;
+      replace(pending, documentReply(doc, r));
+    } catch (error) {
+      if (error.kind === 'cancelled') return;
+      if (error.unverified) return replace(pending, { pending: false, lang: q.lang, text: error.unverified.message, targets: error.unverified.targets, unverified: true });
+      if (OFFLINE_KINDS.includes(error.kind)) { state.gateway = { status: 'unavailable', kind: error.kind, reason: error.message }; renderGateway(); }
+      replace(pending, { pending: false, lang: q.lang, text: OFFLINE_KINDS.includes(error.kind) ? TEXT[q.lang].cantCheck : error.message, label: 'error', retry: { id: user.id } });
     }
   }
 
@@ -679,27 +693,21 @@ function initPatientChat(root, config) {
     }
   }
 
-  /** Without MyHealth AI: the saved MyHealth guide and, for the sample, the browser's own reading. */
+  /** Without MyHealth AI: the saved MyHealth guide. Documents are never explained here. */
   function respondOffline(q, pending, reason) {
     const t = TEXT[q.lang];
     const ar = q.lang === 'ar';
     const note = reason ? t.offlineNote(reason) : undefined;
     const done = next => replace(pending, { pending: false, lang: q.lang, note, ...next });
-    const sample = state.doc?.sample;
     switch (q.kind) {
       case 'medical': return done({ text: t.medical, actions: ['open_messages', 'book_appointment'], note: undefined });
-      case 'report':
-        if (sample) {
-          const local = localReportAnswer(sample, q.intent, q.lang, q.test);
-          return done({ text: local.text, citations: local.citations, label: 'device' });
-        }
-        return done({ text: t.guideDown, label: 'error', retry: q.userId ? { id: q.userId } : undefined });
+      case 'report': return done({ text: state.doc ? t.cantCheck : t.guideDown, label: 'error', retry: q.userId ? { id: q.userId } : undefined, note: undefined });
       case 'guide':
       case 'definition':
         if (q.action) return done({ text: NAV_TEXT[q.action][ar ? 1 : 0], label: 'guide', actions: [q.action] });
         return done({ text: t.guideDown, label: 'error', retry: q.userId ? { id: q.userId } : undefined });
       case 'navigate': return done({ text: q.actions.map(a => NAV_TEXT[a][ar ? 1 : 0]).join(' '), label: 'guide', actions: q.actions });
-      default: return done({ text: t.fallback, label: 'guide' });
+      default: return done({ text: state.doc ? t.cantCheck : t.fallback, label: state.doc ? 'error' : 'guide', retry: state.doc && q.userId ? { id: q.userId } : undefined });
     }
   }
 
@@ -710,9 +718,11 @@ function initPatientChat(root, config) {
     const lang = isArabicText(text) ? 'ar' : 'en';
     const t = TEXT[lang];
     const doc = state.doc;
-    if (isEmergencyStatement(text)) return replace(pending, { pending: false, lang, text: t.emergency, alert: true });
+    if (isEmergencyStatement(text)) {
+      return replace(pending, { pending: false, lang, text: t.emergency, alert: true, targets: [{ id: 'patient_emergency', label: APP_ACTIONS.patient_emergency[lang] }] });
+    }
     if (PRIVACY.test(text)) return replace(pending, { pending: false, lang, text: t.privacy });
-    const parsed = doc ? (doc.sample ?? { results: [], text: doc.text }) : null;
+    const parsed = doc ? { results: [], text: doc.evidence.join('\n') } : null;
     const q = { ...classifyQuestion(text, parsed), text, userId: user.id };
     if (q.kind === 'guide' && q.direct) {
       return replace(pending, { pending: false, lang, text: NAV_TEXT[q.action][lang === 'ar' ? 1 : 0], actions: [q.action] });
@@ -720,22 +730,20 @@ function initPatientChat(root, config) {
     if (gateway.enabled && state.gateway.status !== 'ready') await checkGateway();
     if (session !== state.session) return;
     if (state.gateway.status !== 'ready') {
-      if (isSummaryRequest(text) && doc) return summarize(user, pending);
       const reason = gateway.enabled ? (state.gateway.reason ?? t.guideDown) : null;
-      return respondOffline(doc?.sample ? q : { ...q, kind: q.kind === 'report' && !doc ? 'fallback' : q.kind }, pending, reason);
+      return respondOffline(doc ? { ...q, kind: q.kind === 'guide' || q.kind === 'navigate' ? q.kind : 'report' } : { ...q, kind: q.kind === 'report' ? 'fallback' : q.kind }, pending, reason);
     }
     if (doc && q.kind === 'definition') return answerGuide(q, pending, user);
     const topic = appGuideTopic(text);
     if (topic && !isSummaryRequest(text)) return converse(q, pending, user);
     if (isSummaryRequest(text)) {
-      if (doc) return summarize(user, pending);
+      if (doc) { state.lang = lang; return explainDoc(user, pending, doc, { lang }); }
       return replace(pending, { pending: false, lang, text: t.noReport, attachAction: true });
     }
     if (!doc) return converse(q, pending, user);
     if (q.kind === 'navigate') return replace(pending, { pending: false, lang, text: q.actions.map(a => NAV_TEXT[a][lang === 'ar' ? 1 : 0]).join('\n'), actions: q.actions });
     if (isSmallTalk(text)) return converse(q, pending, user);
-    if (!state.gateway.documents) return respondOffline(q, pending, t.guideDown);
-    return askDocument(q, pending, user);
+    return followupDoc(q, pending, user, doc);
   }
 
   /** Runs one answer with the typing bubble, keeping the input usable afterwards. */
@@ -751,7 +759,7 @@ function initPatientChat(root, config) {
         state.busy = false;
         renderMessages();
         const last = state.messages.at(-1);
-        if (last?.role === 'assistant' && !last.pending) announce(last.text);
+        if (last?.role === 'assistant' && !last.pending) announce([last.text, ...(last.sections ?? []).map(s => `${s.title}. ${s.content}`)].join(' '));
       }
     }
   }
@@ -759,6 +767,7 @@ function initPatientChat(root, config) {
   async function ask(raw) {
     const text = raw.trim().slice(0, 1000);
     if (!text || state.busy) return false;
+    if (isArabicText(text)) state.lang = 'ar';
     const user = add({ role: 'user', text, lang: isArabicText(text) ? 'ar' : 'en' });
     await run(user, respond);
     return true;
@@ -770,7 +779,8 @@ function initPatientChat(root, config) {
     if (!user) return;
     if (state.gateway.status === 'unavailable') state.gateway = { status: 'idle' };
     state.messages = state.messages.filter(m => m !== message);
-    await run(user, user.isDocument ? (u, p) => summarize(u, p) : respond);
+    const doc = user.isDocument ? state.docs.find(d => d.key === user.docKey) : null;
+    await run(user, doc ? (u, p) => explainDoc(u, p, doc, { lang: state.lang, evidence: true }) : respond);
   }
 
   // --- Open, minimise, close, reset ---
@@ -814,14 +824,17 @@ function initPatientChat(root, config) {
     for (const o of openers) o.setAttribute('aria-expanded', 'false');
     syncMode();
   }
-  /** Starts over: cancels anything in flight, the attachment and the document included. */
+  /** Starts over: cancels anything in flight, the attachment and every document included. */
   function endSession() {
     state.session++;
     answerAbort?.abort();
     removeAttachment();
-    if (state.doc?.viewUrl?.startsWith('blob:')) URL.revokeObjectURL(state.doc.viewUrl);
+    toggleDemo(false);
+    for (const d of state.docs) if (d.viewUrl?.startsWith('blob:')) URL.revokeObjectURL(d.viewUrl);
+    state.docs = [];
     state.doc = null;
     state.busy = false;
+    state.lang = 'en';
     state.messages = [];
     renderDoc();
   }
@@ -846,11 +859,21 @@ function initPatientChat(root, config) {
   $('[data-chat-reset]').addEventListener('click', reset);
   recheck.addEventListener('click', () => { state.gateway = { status: 'idle' }; checkGateway(); });
   $('[data-doc-leave]').addEventListener('click', leaveDocument);
+  docSwitch.addEventListener('change', () => {
+    const d = state.docs.find(x => x.key === docSwitch.value);
+    if (d && d !== state.doc) { activate(d); announce(`Now discussing your ${d.card.name.en.toLowerCase()}.`); }
+  });
   attachButton.addEventListener('click', () => fileInput.click());
   fileInput.addEventListener('change', () => { const file = fileInput.files?.[0]; fileInput.value = ''; attachFile(file); });
-  sampleChip.addEventListener('click', attachSample);
+  demoChip.addEventListener('click', () => toggleDemo());
+  for (const b of demoList.querySelectorAll('[data-demo-file]')) {
+    b.addEventListener('click', () => {
+      const entry = config.demoDocuments.list.find(e => e.file === b.dataset.demoFile);
+      if (entry && !state.busy) attachDemo(entry);
+    });
+  }
   $('[data-attach-remove]').addEventListener('click', removeAttachment);
-  $('[data-attach-summarize]').addEventListener('click', summarizeAttachment);
+  $('[data-attach-summarize]').addEventListener('click', explainAttachment);
   for (const b of suggestions) if (b.dataset.question) b.addEventListener('click', () => ask(b.dataset.question));
   // Dropping a file on the panel attaches it, like choosing it with the paperclip.
   shell.addEventListener('dragover', event => { if (event.dataTransfer?.types?.includes('Files')) event.preventDefault(); });
@@ -870,9 +893,14 @@ function initPatientChat(root, config) {
   input.addEventListener('input', autoSize);
   input.addEventListener('focus', () => window.setTimeout(syncViewport, 300));
   section.addEventListener('keydown', event => {
-    if (event.key === 'Escape') { event.preventDefault(); close(); return; }
+    if (event.key === 'Escape') {
+      event.preventDefault();
+      if (!demoList.hidden) { toggleDemo(false); demoChip.focus(); return; }
+      close();
+      return;
+    }
     if (event.key !== 'Tab' || !(state.open && phone.matches)) return;
-    const focusable = [...section.querySelectorAll('a[href], button:not([disabled]), textarea, summary, [tabindex="0"]')].filter(el => el.offsetParent !== null);
+    const focusable = [...section.querySelectorAll('a[href], button:not([disabled]), textarea, select, summary, [tabindex="0"]')].filter(x => x.offsetParent !== null);
     if (!focusable.length) return;
     const first = focusable[0], last = focusable.at(-1);
     if (event.shiftKey && document.activeElement === first) { event.preventDefault(); last.focus(); }
@@ -887,5 +915,5 @@ function initPatientChat(root, config) {
   renderDoc();
   for (const o of openers) o.hidden = false;
   if (window.location.hash === '#patient-chat') open({ focus: false });
-  return { open, close, minimise, reset, ask, attachFile, attachSample, state };
+  return { open, close, minimise, reset, ask, attachFile, attachDemo, state };
 }

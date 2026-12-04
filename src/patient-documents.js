@@ -1,10 +1,14 @@
-// Documents the visitor attaches to MyHealth AI on the website, read in the
-// browser the way the MyHealth app reads them (lib/services/documents/
+// Documents the visitor attaches to MyHealth AI on the website, checked in the
+// browser the way the MyHealth app checks them (lib/services/documents/
 // document_text.dart in Meftah7/myhealthcare_v2): PDF, Word (.docx) or plain
 // text, at most 20 MB, the extension must match the bytes, programs are
-// refused. The file itself never leaves the browser; only its text, with
-// identifiers removed (below, and again by the gateway), is sent for a summary
-// or an answer.
+// refused.
+//
+// Only documents MyHealth issued are explained. The file never leaves the
+// browser: its SHA-256 fingerprint, and the verification code printed on it
+// when one can be read, are sent to MyHealth AI, which looks them up in the
+// registry of documents MyHealth has issued. The text read here is used only
+// to find that code and to show the visitor their own document.
 
 const DOC_LIMITS = { bytes: 20 * 1024 * 1024, chars: 200000, pages: 150, xmlBytes: 40 * 1024 * 1024 };
 const DOC_ACCEPT = '.pdf,.docx,.doc,.txt,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/msword,text/plain';
@@ -238,34 +242,22 @@ function redactPersonalText(text) {
   return out;
 }
 
-const escapeRx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const ID_LABELS = ['patient', 'patient name', 'name', 'full name', 'surname', 'first name', 'last name', 'cpr', 'cpr no', 'cpr number',
-  'id', 'id no', 'id number', 'national id', 'passport', 'passport no', 'mrn', 'file no', 'file number',
-  'record no', 'record number', 'patient id', 'dob', 'd.o.b', 'date of birth', 'birth date', 'age', 'sex', 'gender',
-  'address', 'phone', 'mobile', 'tel', 'telephone', 'email', 'e-mail', 'nationality', 'doctor', 'physician',
-  'consultant', 'clinician', 'referring doctor', 'signed by', 'issued by', 'employer', 'company',
-  'الاسم', 'اسم المريض', 'المريض', 'الرقم الشخصي', 'رقم الهوية', 'الهوية', 'رقم الملف', 'تاريخ الميلاد', 'العمر',
-  'الجنس', 'العنوان', 'الهاتف', 'الجوال', 'رقم الهاتف', 'البريد', 'البريد الإلكتروني', 'الجنسية', 'الطبيب',
-  'الطبيب المعالج', 'جهة العمل'];
-const ID_LINE = new RegExp(`^(\\s*(?:${ID_LABELS.map(escapeRx).join('|')})\\.?\\s*[:：\\-–]\\s*)(.+)$`, 'gimu');
-const INLINE_LABELS = ['patient id', 'id', 'cpr', 'dob', 'date of birth', 'born', 'age', 'mrn', 'verification code', 'licence no', 'license no',
-  'licence', 'license', 'issued by', 'signed by', 'clinician', 'doctor', 'physician', 'consultant', 'blood type',
-  'document reference', 'reference', 'document id',
-  'الرقم', 'الرقم الشخصي', 'تاريخ الميلاد', 'العمر', 'رمز التحقق', 'رقم الترخيص', 'صادرة عن', 'الطبيب', 'فصيلة الدم',
-  'المرجع', 'مرجع المستند', 'معرّف المستند'];
-const INLINE_ID = new RegExp(`(^[ \\t]*|[·•|;][ \\t]*)(${INLINE_LABELS.map(escapeRx).join('|')})(?![ \\t]+(?:(?:notes|summary)[ \\t]*$|ranges?\\b|intervals?\\b))\\.?[ \\t:：]+(?![ \\t:：])([^·•|;\\r\\n]+)`, 'gimu');
-const ID_TOKENS = [
-  /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi,
-  /\b[A-Za-z]+_[A-Za-z0-9_-]*\d[A-Za-z0-9_-]*\b/g,
-  /\b[A-Z0-9]{4,}-[A-Z0-9]{4,}\b/g,
-  /\b(?=[A-Z0-9]*\d)(?=[A-Z0-9]*[A-Z])[A-Z0-9]{8,}\b/g,
-  /\b[A-Z]{1,4}-\d{3,}\b/g
-];
-const DOCTOR_NAME = /\b(Dr|Doctor)\.?[ \t]+\p{Lu}[\p{L}'-]+(?:[ \t]+\p{Lu}[\p{L}'-]+){0,2}/gu;
+// --- Fingerprint and printed verification code ------------------------------------------
 
-/** [text] with identity lines and identifiers removed. */
-function redactDocumentText(text) {
-  let out = String(text).replace(ID_LINE, '$1[removed]').replace(INLINE_ID, '$1$2 [removed]').replace(DOCTOR_NAME, '$1 [name]');
-  for (const pattern of ID_TOKENS) out = out.replace(pattern, '[id]');
-  return redactPersonalText(out);
+async function sha256Hex(bytes) {
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return [...new Uint8Array(digest)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+// MyHealth verification codes: ten characters from 23456789ABCDEFGHJKMNPQRSTUVWXYZ,
+// printed XXXXX-XXXXX (document_verification_repository_impl.dart).
+const VERIFICATION_CODE = /\b([2-9A-HJKMNP-Z]{5})-([2-9A-HJKMNP-Z]{5})\b/g;
+
+/** The verification code printed in [text] (the labelled one first), or null. */
+function findVerificationReference(text) {
+  const labelled = /(?:verification|reference|رمز التحقق|التحقق)\s*[:：]?\s*([2-9A-HJKMNP-Z]{5}-[2-9A-HJKMNP-Z]{5})/i.exec(text ?? '');
+  if (labelled) return labelled[1].toUpperCase();
+  const counts = new Map();
+  for (const m of String(text ?? '').matchAll(VERIFICATION_CODE)) counts.set(m[0], (counts.get(m[0]) ?? 0) + 1);
+  return [...counts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 }

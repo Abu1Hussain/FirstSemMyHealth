@@ -3,9 +3,12 @@ module.exports = {
   email: 'info@myhealthbh.online',
   demo: 'https://meftah7.github.io/myhealthcare_v2/',
   site: 'https://myhealthbh.online',
-  // The fictional PDF the website AI chat reads (same file and ID as the gateway fixture
-  // in Meftah7/myhealthcare_v2 services/report_ai/demo_samples/).
-  sampleReport: { id: 'myhealth-sample-lab-report', file: 'myhealth-sample-lab-report.pdf', path: 'assets/samples/myhealth-sample-lab-report.pdf' },
+  // FICTIONAL documents issued by MyHealth for the public demo account, one or more per
+  // issued type. They are copies of the gateway's trusted registry
+  // (Meftah7/myhealthcare_v2 services/report_ai/verified_documents/, copied with
+  // `node tools/verified_documents.mjs --check --copy <this repo>/dist/assets/samples/verified`);
+  // check.cjs confirms each file still has the fingerprint recorded here.
+  demoDocuments: { dir: 'assets/samples/verified', list: require('./demo-documents.json') },
   repository: 'https://github.com/Meftah7/myhealthcare_v2',
   // Put your finished MP4 in dist/assets and change this to assets/walkthrough.mp4.
   // Leave empty to show the honest coming-soon panel and local video preview control.

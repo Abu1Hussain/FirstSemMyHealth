@@ -113,7 +113,73 @@
 .mh-send[disabled] { background: #0b1d3c1f; color: #0b1d3c61; cursor: default; }
 .mh-foot { margin: 0; padding: 0 12px 10px; color: var(--cn-muted); font-size: 11px; line-height: 1.4; }
 .mh-foot a { color: var(--cn-primary); font-weight: 600; }
-#patient-preview .mh-chat :is(a, button, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--cn-primary); outline-offset: 2px; }
+#patient-preview .mh-chat :is(a, button, textarea, select, summary, [tabindex]):focus-visible { outline: 2px solid var(--cn-primary); outline-offset: 2px; }
+
+/* Verified-document answers: sections, fact cards and the documented status.
+   Green only for findings the document records as normal; orange for recorded
+   concerns; red for recorded urgent findings; blue-grey for everything else. */
+.mh-chat { --cn-card: #fff; --cn-normal: #e3f4e8; --cn-normal-text: #14532d; --cn-concern: #fff1dc; --cn-concern-text: #7a3e00;
+  --cn-urgent: #fde2e1; --cn-urgent-text: #8b1111; --cn-info: #e4ebf5; --cn-info-text: #24395c; }
+.mh-msg.structured { max-width: 92%; padding: 12px 14px; }
+.mh-msg.unverified { border-inline-start: 4px solid var(--cn-primary); }
+.mh-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.mh-verified { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px 2px 6px; border-radius: 10px; background: var(--cn-soft); color: var(--cn-on-soft); font-size: 11.5px; font-weight: 700; }
+.mh-verified svg { flex: none; width: 14px; height: 14px; }
+.mh-msg .mh-lead { font-weight: 500; }
+.mh-sec { margin-top: 14px; }
+.mh-sec-title { display: flex; align-items: center; gap: 6px; margin: 0 0 4px; color: var(--cn-text); font-size: 14.5px; font-weight: 700; line-height: 1.35; }
+.mh-sec-title svg { flex: none; width: 17px; height: 17px; color: var(--cn-primary); }
+.mh-msg .mh-sec-text { margin: 0; }
+.mh-status { display: inline-block; margin: 2px 0 6px; padding: 3px 10px; border-radius: 12px; background: var(--cn-info); color: var(--cn-info-text); font-size: 12px; font-weight: 700; }
+.mh-status[data-level="documented_normal"] { background: var(--cn-normal); color: var(--cn-normal-text); }
+.mh-status[data-level="documented_concern"] { background: var(--cn-concern); color: var(--cn-concern-text); }
+.mh-status[data-level="documented_urgent"] { background: var(--cn-urgent); color: var(--cn-urgent-text); }
+.mh-items { display: grid; gap: 6px; margin: 6px 0 0; padding: 0; list-style: none; }
+.mh-item { display: grid; gap: 1px; padding: 8px 10px; border-radius: 10px; border-inline-start: 4px solid var(--cn-divider); background: var(--cn-card); }
+.mh-item[data-tone="normal"] { border-inline-start-color: #2f9e57; }
+.mh-item[data-tone="concern"] { border-inline-start-color: #e08a00; }
+.mh-item[data-tone="urgent"] { border-inline-start-color: #d42a2a; }
+.mh-item[data-tone="info"] { border-inline-start-color: #6b84a8; }
+.mh-item-label { color: var(--cn-muted); font-size: 12.5px; font-weight: 600; }
+.mh-item-value { font-size: 14.5px; font-weight: 700; }
+.mh-item-detail { color: var(--cn-muted); font-size: 12.5px; }
+.mh-flag { justify-self: start; margin-top: 3px; padding: 1px 8px; border-radius: 10px; background: var(--cn-info); color: var(--cn-info-text); font-size: 11.5px; font-weight: 700; }
+.mh-item[data-tone="normal"] .mh-flag { background: var(--cn-normal); color: var(--cn-normal-text); }
+.mh-item[data-tone="concern"] .mh-flag { background: var(--cn-concern); color: var(--cn-concern-text); }
+.mh-item[data-tone="urgent"] .mh-flag { background: var(--cn-urgent); color: var(--cn-urgent-text); }
+.mh-concerns .mh-item { font-size: 13.5px; }
+.mh-concerns .mh-item-value { font-weight: 600; }
+.mh-evidence-lines { margin-top: 2px; padding: 8px 10px; border-radius: 8px; background: var(--cn-card); }
+.mh-evidence-lines p { margin: 0 0 2px !important; font-size: 12.5px; }
+.mh-msg.structured .mh-actions { margin-top: 12px; }
+.mh-action.secondary { background: transparent; color: var(--cn-primary); box-shadow: inset 0 0 0 1px var(--cn-outline); }
+.mh-action.secondary:hover { background: #0466c814; }
+.mh-attach.verified { background: var(--cn-normal); }
+.mh-attach.verified .mh-attach-icon { color: var(--cn-normal-text); }
+.mh-doc-switch { flex: none; max-width: 42%; min-height: 32px; padding: 0 6px; border: 1px solid var(--cn-outline); border-radius: 8px; background: var(--cn-card); color: var(--cn-text); font: inherit; font-size: 12.5px; }
+.mh-doc-switch[hidden] { display: none; }
+.mh-demo { margin: 0 8px 6px; padding: 8px; border-radius: 12px; background: var(--cn-soft); max-height: 46%; overflow-y: auto; }
+.mh-demo[hidden] { display: none; }
+.mh-demo-note { margin: 0 0 6px; color: var(--cn-text); font-size: 12px; line-height: 1.4; }
+.mh-demo-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 6px; }
+.mh-demo-grid button { display: flex; align-items: center; gap: 6px; min-height: 38px; padding: 4px 10px; border: 1px solid var(--cn-outline); border-radius: 8px; background: var(--cn-card); color: var(--cn-text); font: inherit; font-size: 13px; font-weight: 500; text-align: start; cursor: pointer; }
+.mh-demo-grid button:hover { border-color: var(--cn-primary); }
+.mh-demo-grid button[disabled] { opacity: .55; cursor: default; }
+.mh-demo-grid svg { flex: none; width: 16px; height: 16px; color: var(--cn-on-soft); }
+
+/* Dark mode follows the device setting for the chat panel. */
+@media (prefers-color-scheme: dark) {
+  .mh-chat { --cn-primary: #6aa8ff; --cn-on-primary: #08182f; --cn-surface: #111a27; --cn-header: #1a2535; --cn-bubble: #1f2b3d;
+    --cn-text: #e7edf6; --cn-muted: #a4b0c3; --cn-outline: #55627a; --cn-divider: #2c3a50; --cn-soft: #1d3050; --cn-on-soft: #a9c9ff;
+    --cn-danger: #4a1c1c; --cn-danger-text: #ffd5d5; --cn-risk: #4d1a17; --cn-risk-text: #ffd9d4; --cn-ok: #5fd08a;
+    --cn-card: #172233; --cn-normal: #173a25; --cn-normal-text: #a8e8bd; --cn-concern: #42300f; --cn-concern-text: #ffd59a;
+    --cn-urgent: #4a1716; --cn-urgent-text: #ffc2bf; --cn-info: #22324a; --cn-info-text: #c5d6f0; }
+  .mh-form textarea { background: var(--cn-card); }
+  .mh-icon-button:hover, .mh-suggest button:hover { background: #ffffff14; }
+  .mh-action:hover { background: #8dbcff; }
+  .mh-attach-button { color: var(--cn-muted); }
+  .mh-send[disabled] { background: #ffffff1f; color: #ffffff61; }
+}
 
 @media (max-width: 730px) {
   #patient-preview .app-preview-grid, #patient-preview.chat-open .app-preview-grid { grid-template-columns: 1fr; gap: 28px; }

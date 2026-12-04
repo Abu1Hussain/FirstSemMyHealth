@@ -1,0 +1,72 @@
+[
+ {
+  "file": "demo-sick-leave.pdf",
+  "label": "Sick leave",
+  "sha256": "03d19d440731d393eb761a32e9bea794690432c1a7e9fdd0defafd4643937c88"
+ },
+ {
+  "file": "demo-lab-mixed.pdf",
+  "label": "Lab results",
+  "sha256": "d66cdadc8a8bee3a8d3caf88bc4632ac99fda61da608ea50f20435671a8f06d7"
+ },
+ {
+  "file": "demo-lab-normal.pdf",
+  "label": "Normal lab results",
+  "sha256": "b93a89d040c56cb02039f90a31abe788f463080afa630e2e834ca9df031c5c1e"
+ },
+ {
+  "file": "demo-lab-urgent.pdf",
+  "label": "Urgent lab result",
+  "sha256": "3eb727e00051eb569d58aafb031f8cb610cc35281e45450cb735e94ce905c0b7"
+ },
+ {
+  "file": "demo-prescription.pdf",
+  "label": "Prescription",
+  "sha256": "47a47631e9237fe956c5419285df8e9ddc42c4f802d1753ebb3b09297ded2b26"
+ },
+ {
+  "file": "demo-finance.pdf",
+  "label": "Payment statement",
+  "sha256": "a7bb4124aa62450a0ffdc2f7f27e57e7f404c5e151f60074db645a72cbe8b34b"
+ },
+ {
+  "file": "demo-imaging.pdf",
+  "label": "Imaging report",
+  "sha256": "dc0504824ab2822ef79b2996abc6208365596099027ade3c5695f284b3ac7150"
+ },
+ {
+  "file": "demo-referral.pdf",
+  "label": "Referral",
+  "sha256": "a0fa392a9affbcb939b2a2c5cb921f7aaf985aa8febe7ca20dcc8da73a73a5ea"
+ },
+ {
+  "file": "demo-visit-summary.pdf",
+  "label": "Visit summary",
+  "sha256": "46d2e01f9e15642a8ef62b76d2ad67470f79bb3490dfeb15f99794919040780b"
+ },
+ {
+  "file": "demo-visit-report.pdf",
+  "label": "Visit report",
+  "sha256": "cab166cfee7bed15f6aa320cc36b4ec1164f8bf81a0715ae4ba8d42b6684bad1"
+ },
+ {
+  "file": "demo-fitness.pdf",
+  "label": "Fitness certificate",
+  "sha256": "b75b926bdbc6da43392deedf04eaaee157c1600b04a71b3bf049b4f74d94b147"
+ },
+ {
+  "file": "demo-attendance.pdf",
+  "label": "Attendance",
+  "sha256": "c2057b47f77b795878641045d859999e6b028fef5c75f54b012a5e2c1d95aced"
+ },
+ {
+  "file": "demo-sick-leave-ar.pdf",
+  "label": "Sick leave (Arabic)",
+  "sha256": "c93a36366833e7bf7ce5fce921eb0cc7d827bd4131be1ed603ac4d69bd82f8fa"
+ },
+ {
+  "file": "demo-child-sick-leave.pdf",
+  "label": "Child's sick leave (family)",
+  "sha256": "8d94c34731bc60b14c9bb1e4727eb1f7985b3f7d5f39f2ba841dc04d1215a0c8"
+ }
+]

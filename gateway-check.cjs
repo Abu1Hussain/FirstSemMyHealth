@@ -1,7 +1,7 @@
 // Checks the MyHealth AI gateway for the website chat before a deploy.
 //
 //   node gateway-check.cjs           CORS, token and readiness
-//   node gateway-check.cjs --smoke   also one live MyHealth AI reply and one document answer (DeepSeek)
+//   node gateway-check.cjs --smoke   also one live MyHealth AI reply and one verified demo document
 //
 // Uses REPORT_AI_ORIGIN and REPORT_AI_CLIENT_TOKEN from the environment (the
 // repository's Actions variables). Fails on configuration the chat cannot
@@ -66,12 +66,20 @@ async function main() {
   if (typeof chat.body?.message !== 'string' || !Array.isArray(chat.body.actions)) return fail('MyHealth AI did not return the {message, actions, status} reply the chat expects.');
   console.log(`MyHealth AI: status=${chat.body.status}; source=${chat.body.source}; buttons=${chat.body.actions.map(a => a.target_id).join(',') || 'none'}.`);
 
-  if (health.assistantDocuments !== true) return;
-  // A neutral, non-medical document: the check only needs a grounded lookup.
-  const ask = await post('/v1/assistant/document/ask', { text: 'Clinic notice\nOpening hours: 8 am to 4 pm, Sunday to Thursday.', question: 'What are the opening hours?', history: [] });
-  if (!ask.response.ok) return warn(`Document answer returned HTTP ${ask.response.status} (${ask.body?.code ?? 'no code'}). Report answers will be read on the device.`);
-  if (typeof ask.body?.answer !== 'string') return fail('The document assistant did not return an answer.');
-  console.log(`Document answer: supported=${ask.body.supported}; quotes=${ask.body.quotes?.length ?? 0}; source=${ask.body.source}.`);
+  if (health.verifiedDocuments !== true) return warn('The gateway does not check MyHealth documents yet (deploy the gateway with verified_documents.mjs): attached documents will not be explained.');
+  // A fictional demo document from the registry: verified by its fingerprint, explained from the gateway's copy.
+  const demo = config.demoDocuments.list[0];
+  const verify = await post('/v1/assistant/document/verify', { sha256: demo.sha256, lang: 'en' });
+  if (!verify.response.ok) return warn(`Document check returned HTTP ${verify.response.status} (${verify.body?.code ?? 'no code'}).`);
+  if (verify.body?.document_verified !== true || typeof verify.body.handle !== 'string') return fail(`The gateway did not verify the demo document ${demo.file}: its registry and this website's copy differ.`);
+  const external = await post('/v1/assistant/document/verify', { sha256: '0'.repeat(64), lang: 'en' });
+  if (external.body?.document_verified !== false) return fail('The gateway accepted a document it did not issue.');
+  const explained = await post('/v1/assistant/document/explain', { handle: verify.body.handle, lang: 'en' });
+  if (!explained.response.ok || !Array.isArray(explained.body?.sections) || !explained.body.health_status?.level) return fail('The gateway did not return a structured explanation.');
+  console.log(`Verified documents: registry ${health.documentRegistry}; ${demo.file} verified; explanation sections=${explained.body.sections.map(x => x.type).join(',')}; level=${explained.body.health_status.level}; source=${explained.body.source}.`);
+  // This website may discuss verified documents only.
+  const ask = await post('/v1/assistant/document/ask', { text: 'Clinic notice', question: 'What does it say?', history: [] });
+  if (ask.response.status !== 403) warn('The gateway still accepts document text from this website. Add its token to REPORT_AI_VERIFIED_ONLY_TOKENS on Render.');
 }
 
 main().catch(error => fail(error.message));

@@ -15,9 +15,8 @@ const {gatewayConfig}=require('./src/gateway-config.cjs');
 const gatewaySettings=gatewayConfig(process.env);
 const config=require('./src/config.cjs');
 const pdfjsDir='vendor/pdfjs-4.10.38';
-const aiConfig=token=>JSON.stringify({ gateway: gatewaySettings.origin, token, appBase: config.demo, sample: { id: config.sampleReport.id, file: config.sampleReport.file, pdf: config.sampleReport.path }, pdfjs: `${pdfjsDir}/pdf.min.js`, pdfWorker: `${pdfjsDir}/pdf.worker.min.js` }).replace(/</g, '\\u003c');
-// sample-report.mjs is shared verbatim with the gateway (plain ES module); drop `export` to bundle it.
-const chatSources=[patientSource('sample-report.mjs').replace(/^export /gm, ''), ...['patient-ai.js', 'patient-policy.js', 'patient-documents.js', 'patient-chat.js', 'patient-preview.js'].map(patientSource)].join('\n');
+const aiConfig=token=>JSON.stringify({ gateway: gatewaySettings.origin, token, appBase: config.demo, demoDocuments: { dir: config.demoDocuments.dir, list: config.demoDocuments.list.map(({ file, label }) => ({ file, label })) }, pdfjs: `${pdfjsDir}/pdf.min.js`, pdfWorker: `${pdfjsDir}/pdf.worker.min.js` }).replace(/</g, '\\u003c');
+const chatSources=['patient-ai.js', 'patient-policy.js', 'patient-documents.js', 'patient-chat.js', 'patient-preview.js'].map(patientSource).join('\n');
 const bundle=token=>`(() => {\n'use strict';\nconst patientAiConfig = ${aiConfig(token)};\n${chatSources}\nwindow.MyHealthPatient = { init: initPatientPreview };\n})();`;
 const patientJs = bundle(gatewaySettings.token);
 // START-HERE.html runs from file://, where the chat is off: leave the token out of it.
