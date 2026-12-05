@@ -677,29 +677,25 @@ const APP_ACTIONS = {
   open_medications: { route: '/patient/timeline?view=medications', en: 'Open Medications', ar: 'فتح الأدوية' },
   open_sick_leave: { route: '/patient/timeline/documents', en: 'Open Documents', ar: 'فتح المستندات' },
   open_payments: { route: '/patient/home/billing', en: 'Open payments', ar: 'فتح المدفوعات' },
-  open_profile: { route: '/patient/settings', en: 'Open My Profile', ar: 'فتح ملفي الشخصي' },
-  patient_emergency: { route: '/patient/home/emergency', en: 'Emergency services', ar: 'خدمات الطوارئ' }
+  open_profile: { route: '/patient/settings', en: 'Open My Profile', ar: 'فتح ملفي الشخصي' }
 };
 
 // Patient pages MyHealth AI may offer (navigation_routes in the app's
 // assets/ai/myhealth_ai_knowledge.json). The gateway sends the button label;
-// a target that is not listed here is never shown.
+// a target that is not listed here is never shown. Pages the app no longer
+// links to (calculators, converters, emergency services, imaging, health
+// summary, terms and privacy) are left out on purpose.
 const TARGET_ROUTES = {
-  policy_terms: '/policies/terms', policy_privacy: '/policies/privacy',
   patient_home: '/patient/home', open_appointments: '/patient/book', book_appointment: '/patient/book',
   open_appointment_history: '/patient/book/history', patient_find_clinic: '/patient/book/clinic',
   patient_find_doctor: '/patient/book/doctor', patient_specialty_guide: '/patient/book/specialties',
   patient_visited_doctors: '/patient/appointments/doctors', open_records: '/patient/timeline',
-  open_medications: '/patient/timeline?view=medications', patient_imaging: '/patient/timeline/imaging',
+  open_medications: '/patient/timeline?view=medications',
   patient_allergies: '/patient/timeline/allergies', open_sick_leave: '/patient/timeline/documents',
   open_messages: '/patient/home/messages', patient_services: '/patient/services',
   patient_notifications: '/patient/home/notifications', open_payments: '/patient/home/billing',
-  patient_vitals: '/patient/home/vitals', patient_summary: '/patient/summary', open_nutrition: '/patient/nutrition',
-  patient_home_visit: '/patient/home/home-visit', patient_calculators: '/patient/home/calculators',
-  patient_bmi: '/patient/home/calculators/bmi', patient_ideal_weight: '/patient/home/calculators/ideal-weight',
-  patient_body_fat: '/patient/home/calculators/body-fat', patient_due_date: '/patient/home/calculators/due-date',
-  patient_ovulation: '/patient/home/calculators/ovulation', patient_general_converters: '/patient/home/converters/general',
-  patient_converters: '/patient/home/converters', patient_emergency: '/patient/home/emergency', patient_faq: '/patient/home/faq',
+  patient_vitals: '/patient/home/vitals', open_nutrition: '/patient/nutrition',
+  patient_home_visit: '/patient/home/home-visit', patient_faq: '/patient/home/faq',
   open_profile: '/patient/settings', patient_personal: '/patient/settings/personal', patient_health_details: '/patient/settings/health',
   patient_preferences: '/patient/settings/preferences', patient_family: '/patient/settings/family'
 };
@@ -1327,7 +1323,7 @@ function initPatientChat(root, config) {
     const t = TEXT[lang];
     const doc = state.doc;
     if (isEmergencyStatement(text)) {
-      return replace(pending, { pending: false, lang, text: t.emergency, alert: true, targets: [{ id: 'patient_emergency', label: APP_ACTIONS.patient_emergency[lang] }] });
+      return replace(pending, { pending: false, lang, text: t.emergency, alert: true });
     }
     if (PRIVACY.test(text)) return replace(pending, { pending: false, lang, text: t.privacy });
     const parsed = doc ? { results: [], text: doc.evidence.join('\n') } : null;
